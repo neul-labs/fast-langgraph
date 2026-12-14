@@ -11,6 +11,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Optional, Tuple
 
+
 _original_get_executor: Optional[Callable[..., Any]] = None
 _patched_lc_config: Any = None
 _patched_get_executor: Any = None
@@ -27,7 +28,9 @@ class ExecutorCache:
         atexit.register(self.shutdown_all)
 
     def get_executor(
-        self, max_workers: Optional[int] = None, thread_name_prefix: str = "langgraph-"
+        self,
+        max_workers: Optional[int] = None,
+        thread_name_prefix: str = "langgraph-",
     ) -> ThreadPoolExecutor:
         """Get or create a cached executor."""
         if max_workers is None:
@@ -71,7 +74,7 @@ def get_cached_executor(
     max_workers: Optional[int] = None,
     thread_name_prefix: str = "langgraph-",
 ) -> ThreadPoolExecutor:
-    """Get a cached thread pool executor."""
+    """Get a cached executor."""
     return _executor_cache.get_executor(max_workers, thread_name_prefix)
 
 
@@ -111,18 +114,15 @@ def patch_langchain_executor() -> bool:
         try:
             from langchain_core.runnables import config as lc_config
 
-            if _patched_get_executor is not None:
-                if lc_config.get_executor_for_config is _patched_get_executor:
-                    return True
+            current = getattr(lc_config, "get_executor_for_config", None)
 
-            original = getattr(lc_config, "get_executor_for_config", None)
-
-            if original is None:
-                print(
-                    "Warning: Could not find get_executor_for_config "
-                    "in langchain_core"
-                )
+            if current is None:
                 return False
+
+            if current is _patched_get_executor and _patched_get_executor is not None:
+                return True
+
+            original = current
 
             def get_executor_for_config_cached(
                 config: Optional[Dict[str, Any]] = None,
@@ -133,7 +133,6 @@ def patch_langchain_executor() -> bool:
                 max_workers: Optional[int] = None
                 if config and isinstance(config, dict):
                     max_workers = config.get("max_concurrency")
-
                 return CachedExecutorContext(max_workers)
 
             _original_get_executor = original
@@ -141,18 +140,11 @@ def patch_langchain_executor() -> bool:
             _patched_get_executor = get_executor_for_config_cached
 
             lc_config.get_executor_for_config = get_executor_for_config_cached  # type: ignore[assignment]
-
-            print("Patched LangChain executor to use caching")
             return True
 
         except ImportError:
-            print(
-                "Warning: langchain_core not available, "
-                "executor caching disabled"
-            )
             return False
-        except Exception as exc:
-            print(f"Error patching executor: {exc}")
+        except Exception:
             return False
 
 
