@@ -1,67 +1,50 @@
+
 """
 Thread pool executor caching for Fast LangGraph.
 
 This module provides a cached executor pool that eliminates the overhead
 of creating and destroying thread pools for each graph invocation.
-
-Key optimization: Reuse ThreadPoolExecutor instances across invocations
-instead of creating new ones each time, which saves ~20ms per invocation.
 """
 
 import atexit
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
+
+_original_get_executor: Optional[Callable[..., Any]] = None
+_patched_lc_config: Any = None
+_patched_get_executor: Any = None
+_langchain_patch_lock = threading.RLock()
 
 
 class ExecutorCache:
-    """
-    Cached thread pool executors for graph execution.
-
-    This cache eliminates the overhead of creating/destroying thread pools
-    for each invocation, which was identified as the #1 bottleneck (58% of time).
-    """
+    """Cached thread pool executors for graph execution."""
 
     def __init__(self) -> None:
         self._cache: Dict[Tuple[int, str], ThreadPoolExecutor] = {}
         self._lock = threading.RLock()
         self._max_workers_default = 16
-
-        # Register cleanup on exit
         atexit.register(self.shutdown_all)
 
     def get_executor(
         self, max_workers: Optional[int] = None, thread_name_prefix: str = "langgraph-"
     ) -> ThreadPoolExecutor:
-        """
-        Get or create a cached executor.
-
-        Args:
-            max_workers: Maximum number of worker threads
-            thread_name_prefix: Prefix for thread names
-
-        Returns:
-            Cached or new ThreadPoolExecutor
-        """
+        """Get or create a cached executor."""
         if max_workers is None:
             max_workers = self._max_workers_default
 
         cache_key = (max_workers, thread_name_prefix)
 
         with self._lock:
-            # Return existing executor if available
             if cache_key in self._cache:
                 executor = self._cache[cache_key]
-                # Check if executor is still alive
                 if not executor._shutdown:
                     return executor
-                else:
-                    # Remove dead executor
-                    del self._cache[cache_key]
+                del self._cache[cache_key]
 
-            # Create new executor
             executor = ThreadPoolExecutor(
-                max_workers=max_workers, thread_name_prefix=thread_name_prefix
+                max_workers=max_workers,
+                thread_name_prefix=thread_name_prefix,
             )
             self._cache[cache_key] = executor
             return executor
@@ -73,7 +56,7 @@ class ExecutorCache:
                 try:
                     executor.shutdown(wait=wait)
                 except Exception:
-                    pass  # Ignore errors during shutdown
+                    pass
             self._cache.clear()
 
     def clear_cache(self) -> None:
@@ -81,54 +64,29 @@ class ExecutorCache:
         self.shutdown_all(wait=False)
 
 
-# Global executor cache instance
 _executor_cache = ExecutorCache()
 
 
 def get_cached_executor(
-    max_workers: Optional[int] = None, thread_name_prefix: str = "langgraph-"
+    max_workers: Optional[int] = None,
+    thread_name_prefix: str = "langgraph-",
 ) -> ThreadPoolExecutor:
-    """
-    Get a cached thread pool executor.
-
-    This is the main entry point for getting executors. It returns
-    a cached executor instead of creating a new one each time.
-
-    Args:
-        max_workers: Maximum number of worker threads (default: 16)
-        thread_name_prefix: Prefix for thread names
-
-    Returns:
-        ThreadPoolExecutor instance (cached or new)
-    """
+    """Get a cached thread pool executor."""
     return _executor_cache.get_executor(max_workers, thread_name_prefix)
 
 
 def shutdown_executor_cache(wait: bool = True) -> None:
-    """
-    Shutdown all cached executors.
-
-    Call this at application shutdown to cleanly terminate all threads.
-
-    Args:
-        wait: If True, wait for all tasks to complete
-    """
+    """Shutdown all cached executors."""
     _executor_cache.shutdown_all(wait)
 
 
 def clear_executor_cache() -> None:
-    """Clear the executor cache (mainly for testing)."""
+    """Clear the executor cache."""
     _executor_cache.clear_cache()
 
 
-# Context manager for scoped executor usage
 class CachedExecutorContext:
-    """
-    Context manager for using cached executors.
-
-    Unlike the default LangChain approach, this DOES NOT shutdown
-    the executor on exit, allowing it to be reused.
-    """
+    """Context manager for using cached executors."""
 
     def __init__(self, max_workers: Optional[int] = None) -> None:
         self.max_workers = max_workers
@@ -139,57 +97,81 @@ class CachedExecutorContext:
         return self.executor
 
     def __exit__(self, *args: Any) -> None:
-        # DO NOT shutdown - that's the whole point of caching!
-        # The executor will be reused for the next invocation
+        # Cached executors are intentionally not shut down here.
         pass
 
 
 def patch_langchain_executor() -> bool:
-    """
-    Patch LangChain's executor creation to use cached executors.
+    """Patch LangChain's executor creation to use cached executors."""
+    global _original_get_executor
+    global _patched_lc_config
+    global _patched_get_executor
 
-    This is the key optimization that eliminates 20ms overhead per invocation.
-    """
-    try:
-        from langchain_core.runnables import config as lc_config
+    with _langchain_patch_lock:
+        try:
+            from langchain_core.runnables import config as lc_config
 
-        # Store original function
-        _original_get_executor = getattr(lc_config, "get_executor_for_config", None)
+            if _patched_get_executor is not None:
+                if lc_config.get_executor_for_config is _patched_get_executor:
+                    return True
 
-        if _original_get_executor is None:
-            print("⚠ Warning: Could not find get_executor_for_config in langchain_core")
+            original = getattr(lc_config, "get_executor_for_config", None)
+
+            if original is None:
+                print(
+                    "Warning: Could not find get_executor_for_config "
+                    "in langchain_core"
+                )
+                return False
+
+            def get_executor_for_config_cached(
+                config: Optional[Dict[str, Any]] = None,
+                *args: Any,
+                **kwargs: Any,
+            ) -> CachedExecutorContext:
+                """Cached version of get_executor_for_config."""
+                max_workers: Optional[int] = None
+                if config and isinstance(config, dict):
+                    max_workers = config.get("max_concurrency")
+
+                return CachedExecutorContext(max_workers)
+
+            _original_get_executor = original
+            _patched_lc_config = lc_config
+            _patched_get_executor = get_executor_for_config_cached
+
+            lc_config.get_executor_for_config = get_executor_for_config_cached  # type: ignore[assignment]
+
+            print("Patched LangChain executor to use caching")
+            return True
+
+        except ImportError:
+            print(
+                "Warning: langchain_core not available, "
+                "executor caching disabled"
+            )
             return False
-
-        # Create patched version
-        def get_executor_for_config_cached(
-            config: Optional[Dict[str, Any]] = None, *args: Any, **kwargs: Any
-        ) -> CachedExecutorContext:
-            """Cached version of get_executor_for_config."""
-            # Extract max_workers from config if present
-            max_workers: Optional[int] = None
-            if config and isinstance(config, dict):
-                max_workers = config.get("max_concurrency")
-
-            # Return cached executor in context manager
-            return CachedExecutorContext(max_workers)
-
-        # Apply patch
-        lc_config.get_executor_for_config = get_executor_for_config_cached  # type: ignore[assignment]
-
-        print("✓ Patched LangChain executor to use caching")
-        print("  Expected speedup: 2-3x for graph invocations")
-        return True
-
-    except ImportError:
-        print("⚠ Warning: langchain_core not available, executor caching disabled")
-        return False
-    except Exception as e:
-        print(f"✗ Error patching executor: {e}")
-        return False
+        except Exception as exc:
+            print(f"Error patching executor: {exc}")
+            return False
 
 
 def unpatch_langchain_executor() -> None:
     """Restore original LangChain executor creation."""
-    # Implementation would restore the original function
-    # For now, requires restart to unpatch
-    pass
+    global _original_get_executor
+    global _patched_lc_config
+    global _patched_get_executor
+
+    with _langchain_patch_lock:
+        if _original_get_executor is None or _patched_lc_config is None:
+            return
+
+        if (
+            _patched_lc_config.get_executor_for_config
+            is _patched_get_executor
+        ):
+            _patched_lc_config.get_executor_for_config = _original_get_executor
+
+        _original_get_executor = None
+        _patched_lc_config = None
+        _patched_get_executor = None
