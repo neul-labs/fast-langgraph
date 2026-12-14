@@ -70,7 +70,6 @@ def cached(func: Optional[Callable[..., Any]] = None, *, max_size: int = 1000) -
         wrapper = _CachedWrapper(f, cache)
         return wrapper
 
-    # Support both @cached and @cached(max_size=100)
     if func is None:
         return decorator
     else:
