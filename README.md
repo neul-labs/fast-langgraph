@@ -181,7 +181,7 @@ Checkpoint serialization, sustained state updates and end-to-end graph execution
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.10+
 - Tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15))
 
 ## Documentation
