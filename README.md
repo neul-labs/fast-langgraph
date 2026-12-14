@@ -4,7 +4,11 @@
 [![PyPI](https://img.shields.io/pypi/v/fast-langgraph)](https://pypi.org/project/fast-langgraph/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-High-performance Rust accelerators for [LangGraph](https://github.com/langchain-ai/langgraph) applications. Drop-in components that provide **up to 700x speedups** for checkpoint operations and **10-50x speedups** for state management.
+**Rust accelerators for [LangGraph](https://github.com/langchain-ai/langgraph) — Rust-backed checkpointing, state updates and caching.** Drop-in components that move LangGraph's hot paths (checkpoint persistence, state merging, executor reuse and LLM response caching) into Rust.
+
+> **Status:** Checkpoint and state-update speedups are being re-measured against LangGraph's own `InMemorySaver` and `SqliteSaver` on real checkpoints ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)). The shim is tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15)).
+
+**Links:** [Website](https://fast-langgraph.neullabs.com) · [Docs](https://docs.neullabs.com/fast-langgraph) · [GitHub](https://github.com/neul-labs/fast-langgraph)
 
 ## Why Fast-LangGraph?
 
@@ -51,12 +55,12 @@ fast_langgraph.shim.patch_langgraph()
 
 **What gets accelerated automatically:**
 
-| Component | Speedup | Description |
-|-----------|---------|-------------|
-| Executor Caching | **2.3x** | Reuses ThreadPoolExecutor across invocations |
-| apply_writes | **1.2x** | Rust-based channel batch updates |
+| Component | Description |
+|-----------|-------------|
+| Executor Caching | Reuses ThreadPoolExecutor across invocations |
+| apply_writes | Rust-based channel batch updates |
 
-**Combined automatic speedup: ~2.8x** for typical graph invocations.
+Speedup figures for automatic mode are being re-measured on current LangGraph releases ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)).
 
 Check acceleration status:
 ```python
@@ -70,7 +74,7 @@ For maximum performance, use Rust components directly. These require small code 
 
 ```python
 from fast_langgraph import (
-    RustSQLiteCheckpointer,  # 5-6x faster checkpointing
+    RustSQLiteCheckpointer,  # Rust-backed SQLite checkpointing
     cached,                   # LLM response caching
     langgraph_state_update,   # Fast state merging
 )
@@ -78,9 +82,9 @@ from fast_langgraph import (
 
 | Component | Speedup | When to Use |
 |-----------|---------|-------------|
-| `RustSQLiteCheckpointer` | **5-6x** | State persistence |
-| `@cached` decorator | **10x+** | Repeated LLM calls (with 90% hit rate) |
-| `langgraph_state_update` | **13-46x** | High-frequency state updates |
+| `RustSQLiteCheckpointer` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | State persistence |
+| `@cached` decorator | **~10x** (simulated LLM calls, 90% hit rate) | Repeated LLM calls |
+| `langgraph_state_update` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | High-frequency state updates |
 
 ## Quick Start
 
@@ -91,7 +95,7 @@ from fast_langgraph import (
 import fast_langgraph
 fast_langgraph.shim.patch_langgraph()
 
-# Rest of your code unchanged - runs 2-3x faster
+# Rest of your code unchanged
 from langgraph.graph import StateGraph
 # ...
 ```
@@ -103,7 +107,7 @@ Drop-in replacement for LangGraph's SQLite checkpointer:
 ```python
 from fast_langgraph import RustSQLiteCheckpointer
 
-# 5-6x faster than the default checkpointer
+# Rust-backed replacement for the default SQLite checkpointer
 checkpointer = RustSQLiteCheckpointer("state.db")
 graph = graph.compile(checkpointer=checkpointer)
 ```
@@ -163,23 +167,14 @@ profiler.print_report()
 
 ### Rust's Key Strengths
 
-These are the operations where Rust provides the most dramatic improvements:
-
-| Operation | Speedup | Best Use Case |
-|-----------|---------|---------------|
-| **Checkpoint Serialization** | **43-737x** | State persistence (scales with state size) |
-| **Sustained State Updates** | **13-46x** | Long-running graphs with many steps |
-| **E2E Graph Execution** | **2-3x** | Production workloads with checkpointing |
+Checkpoint serialization, sustained state updates and end-to-end graph execution are being re-benchmarked against LangGraph's `InMemorySaver` and `SqliteSaver` on real checkpoint data, with dates and versions recorded ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)). Earlier figures in [BENCHMARK.md](BENCHMARK.md) compared against `copy.deepcopy` and are no longer quoted here.
 
 ### All Features
 
 | Feature | Performance | Use Case |
 |---------|-------------|----------|
-| Complex Checkpoint (250KB) | 737x faster than deepcopy | Large agent state |
-| Complex Checkpoint (35KB) | 178x faster | Medium state |
-| LLM Response Caching | 10x speedup (90% hit rate) | Repeated prompts, RAG |
+| LLM Response Caching | ~10x speedup (simulated LLM calls, 90% hit rate) | Repeated prompts, RAG |
 | Function Caching | 1.6x speedup | Expensive computations |
-| In-Memory Checkpoint | 1.4 us/op | Fast state snapshots |
 | LangGraph State Update | 1.4 us/op | High-frequency updates |
 
 > **Note**: Rust excels at complex state operations. For simple dict operations, Python's built-in dict (implemented in C) is already highly optimized. See [BENCHMARK.md](BENCHMARK.md) for detailed results.
@@ -187,7 +182,7 @@ These are the operations where Rust provides the most dramatic improvements:
 ## Requirements
 
 - Python 3.9+
-- Works with any LangGraph version
+- Tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15))
 
 ## Documentation
 
@@ -201,8 +196,9 @@ Authoritative docs live under [`documentation/docs/`](documentation/docs/index.m
 
 ## Project Metadata
 
-- **Author:** Dipankar Sarkar (<me@dipankar.name>)
-- **Organization:** Neul Labs
+- **Maintainer:** Neul Labs (<contact@neullabs.com>)
+- **Website:** https://fast-langgraph.neullabs.com
+- **Documentation:** https://docs.neullabs.com/fast-langgraph
 - **Repository:** https://github.com/neul-labs/fast-langgraph
 - **License:** MIT
 
@@ -216,6 +212,17 @@ See the [examples/](examples/) directory for complete working examples:
 ## Contributing
 
 Contributions welcome! See [documentation/docs/development/contributing.md](documentation/docs/development/contributing.md) for setup instructions.
+
+## Part of the Neul Labs toolchain
+
+Fast-LangGraph is part of the Neul Labs accelerators family. Explore the rest of the toolchain from [Neul Labs](https://www.neullabs.com):
+
+| Project | What it does |
+|---------|--------------|
+| [fast-litellm](https://fast-litellm.neullabs.com) | Drop-in Rust acceleration for LiteLLM. |
+| [fast-crewai](https://fast-crewai.neullabs.com) | Drop-in Rust acceleration for CrewAI. |
+| [fast-axolotl](https://fast-axolotl.neullabs.com) | Rust extensions for Axolotl fine-tuning — streaming data loading, hashing and packing. |
+| [fastagentic](https://fastagentic.neullabs.com) | Build agents with any framework; ship them with FastAgentic. |
 
 ## License
 
