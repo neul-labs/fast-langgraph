@@ -36,6 +36,27 @@ Smaller, well-described PRs are merged faster than large multi-purpose ones.
 - Add tests for new behavior when there's a reasonable place to put them.
 - Update tests that the change breaks rather than deleting them; if behavior is genuinely deprecated, document why in the PR.
 
+## Dependency audits
+
+CI checks both halves of the project for vulnerabilities and licence problems:
+`cargo deny check` for the Rust crate and `pip-audit` for the locked Python
+dependencies. Both fail on any advisory that isn't listed as a known exception.
+
+```bash
+# Rust
+cargo install cargo-deny
+cargo deny check
+
+# Python
+uv sync --all-extras
+uv export --frozen --all-extras --no-emit-project --no-hashes -o requirements-audit.txt
+uvx pip-audit -r requirements-audit.txt
+```
+
+Known advisories live in `deny.toml` (`[advisories] ignore`) and
+`.github/pip-audit-ignore.txt`, each with a one-line reason it can't be fixed
+yet. Delete the entry when the fix lands — that is what keeps the job honest.
+
 ## Documentation
 
 - Update the README or docs site (`documentation/`) when public behavior changes.

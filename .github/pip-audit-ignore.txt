@@ -1,0 +1,23 @@
+# Known-open Python advisories, from the Dependabot alerts in #16. The audit job
+# fails on any advisory NOT listed here, so delete an entry the moment its fix
+# lands (most are already fixed upstream and arrive with the #16 lockfile refresh).
+
+PYSEC-2026-4024   # anyio: TLSStream IDNA hostname encoding; 4.14.2 lands with #16
+PYSEC-2026-4025   # anyio: 4.14.2 lands with #16
+CVE-2026-114134   # black: 26.10.1 lands with #16
+PYSEC-2026-4320   # certifi: emSign root CAs; 2026.10.18 lands with #16
+CVE-2026-59152    # langsmith: server-side file read; 0.8.18 lands with #16
+PYSEC-2026-2194   # langgraph-sdk: 0.3.15 lands with #16
+PYSEC-2026-2575   # langgraph-sdk: 0.3.15 lands with #16
+PYSEC-2026-4240   # langgraph-sdk: 0.4.4 lands with #16
+PYSEC-2026-3864   # mkdocs-material: 9.7.7 lands with #16
+PYSEC-2026-4403   # orjson: no fixed release published yet
+PYSEC-2026-4405   # orjson: no fixed release published yet
+PYSEC-2026-4406   # orjson: no fixed release published yet
+PYSEC-2026-3609   # pymdown-extensions: 11.0.0 lands with #16
+PYSEC-2026-3654   # pymdown-extensions: 11.0.1 lands with #16
+PYSEC-2026-141    # urllib3: 2.7.0 lands with #16
+PYSEC-2026-142    # urllib3: 2.7.0 lands with #16
+PYSEC-2026-4175   # urllib3: 2.8.0 lands with #16
+PYSEC-2026-4176   # urllib3: 2.8.0 lands with #16
+PYSEC-2026-4177   # urllib3: 2.8.0 lands with #16

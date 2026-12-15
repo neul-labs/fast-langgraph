@@ -1,0 +1,49 @@
+# cargo-deny configuration for the PyO3 extension. Run locally with `cargo deny check`.
+
+[graph]
+# Audit optional features too (lz4, flate2), not just default ones.
+all-features = true
+
+[advisories]
+# Every entry below is an advisory already open in #16 and removed as its fix
+# lands. A new advisory is not listed here, so it fails `cargo deny check`.
+ignore = [
+    { id = "RUSTSEC-2025-0020", reason = "pyo3 0.20 buffer overflow in PyString::from_object; cleared by the pyo3 >= 0.29 port (#16)" },
+    { id = "RUSTSEC-2026-0177", reason = "pyo3 0.20 PyCFunction::new_closure closure lacks a Sync bound; cleared by the pyo3 >= 0.29 port (#16)" },
+    { id = "RUSTSEC-2026-0204", reason = "crossbeam-epoch invalid pointer deref; reaches us through the criterion dev-dependency (#16)" },
+    { id = "RUSTSEC-2026-0386", reason = "tokio AsyncFd I/O safety; tokio >= 1.53.3 bump tracked in #16" },
+    { id = "RUSTSEC-2026-0391", reason = "zstd leaks data between streams on a reused context; zstd bump tracked in #16" },
+    { id = "RUSTSEC-2026-0398", reason = "zstd-safe Seekable::decompress sets a Vec length past capacity; zstd bump tracked in #16" },
+    { id = "RUSTSEC-2026-0403", reason = "zstd-safe exposes uninitialised memory when a legacy frame fails; zstd bump tracked in #16" },
+    { id = "RUSTSEC-2026-0410", reason = "zstd-sys wasm allocator corrupts memory on allocation failure; zstd bump tracked in #16" },
+    { id = "RUSTSEC-2026-0459", reason = "bundled SQLite CVE-2026-119375 in libsqlite3-sys 0.28; needs the rusqlite bump tracked in #16" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained upstream; no maintained drop-in replacement yet (#16)" },
+    { id = "RUSTSEC-2026-0649", reason = "serde_json RawValue skips validation; serde_json >= 1.0.157 tracked in #16" },
+    { id = "RUSTSEC-2026-0650", reason = "serde_json Value parsing can overflow the stack; serde_json >= 1.0.157 tracked in #16" },
+    { id = "RUSTSEC-2026-0659", reason = "serde_json bool map keys yield a non-UTF-8 error message; serde_json >= 1.0.156 tracked in #16" },
+]
+
+[licenses]
+# The licences this tree actually uses, all MIT-compatible. Anything new fails.
+allow = [
+    "0BSD",                            # adler2
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",  # wasi, wit-bindgen, target-lexicon
+    "BSD-2-Clause",                    # zerocopy
+    "BSL-1.0",                         # ryu
+    "MIT",
+    "Unicode-3.0",                     # unicode-ident
+    "Unlicense",                       # byteorder, memchr
+    "Zlib",                            # miniz_oxide
+]
+# LGPL-2.1-or-later (r-efi, a UEFI-only dependency) is deliberately left out:
+# r-efi is also MIT, so the allow-list above covers it without blessing LGPL.
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
