@@ -31,6 +31,20 @@ or
 uv add fast-langgraph
 ```
 
+### Verifying Releases
+
+Every tagged release ships with signed build provenance, signed SBOM attestations, and CycloneDX JSON SBOMs (`fast-langgraph-rust.cdx.json` and `fast-langgraph-python.cdx.json`) attached to the [GitHub Release](https://github.com/neul-labs/fast-langgraph/releases), alongside PEP 740 attestations on PyPI.
+
+Verify any downloaded wheel or source archive with the GitHub CLI:
+
+```bash
+# Verify build provenance
+gh attestation verify <file> --repo neul-labs/fast-langgraph
+
+# Verify CycloneDX SBOM attestations
+gh attestation verify <file> --repo neul-labs/fast-langgraph --predicate-type https://cyclonedx.org/bom
+```
+
 ## Acceleration Modes
 
 Fast-LangGraph offers two types of acceleration:

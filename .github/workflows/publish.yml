@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   PACKAGE_NAME: fast_langgraph
   PYTHON_VERSION: '3.12'
@@ -265,8 +268,16 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -278,6 +289,41 @@ jobs:
       - name: Get version from tag
         id: tag
         run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Generate CycloneDX SBOMs
+        run: |
+          mkdir -p sbom
+          cargo install cargo-cyclonedx --locked
+          cargo cyclonedx --format json --spec-version 1.5 --override-filename fast-langgraph-rust
+          mv fast-langgraph-rust.cdx.json sbom/fast-langgraph-rust.cdx.json
+
+          uv export --no-dev --no-emit-project --format requirements-txt -o sbom/requirements.txt
+          uvx --from cyclonedx-bom cyclonedx-py requirements sbom/requirements.txt \
+            --of JSON --schema-version 1.5 -o sbom/fast-langgraph-python.cdx.json
+          rm -f sbom/requirements.txt
+
+      - name: Upload SBOMs
+        uses: actions/upload-artifact@v4
+        with:
+          name: sboms
+          path: sbom/*.cdx.json
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'dist/*'
+
+      - name: Attest Rust CycloneDX SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: 'dist/*'
+          sbom-path: 'sbom/fast-langgraph-rust.cdx.json'
+
+      - name: Attest Python CycloneDX SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: 'dist/*'
+          sbom-path: 'sbom/fast-langgraph-python.cdx.json'
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
@@ -299,6 +345,10 @@ jobs:
             - macOS (x86_64, arm64/Apple Silicon)
             - Windows (x86_64)
             - Python 3.10, 3.11, 3.12, 3.13
-          files: dist/*
+
+            CycloneDX JSON SBOMs (`fast-langgraph-rust.cdx.json`, `fast-langgraph-python.cdx.json`) are attached, and all release artifacts carry signed build provenance and SBOM attestations verifiable with `gh attestation verify`.
+          files: |
+            dist/*
+            sbom/*.cdx.json
           draft: false
           prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') || contains(github.ref, 'rc') }}
