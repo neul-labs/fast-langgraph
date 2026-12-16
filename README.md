@@ -8,7 +8,7 @@
 
 > **Status:** Checkpoint and state-update speedups are being re-measured against LangGraph's own `InMemorySaver` and `SqliteSaver` on real checkpoints ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)). The shim is tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15)).
 
-**Links:** [Website](https://fast-langgraph.neullabs.com) · [Docs](https://docs.neullabs.com/fast-langgraph) · [GitHub](https://github.com/neul-labs/fast-langgraph)
+**Links:** [Website](https://fast-langgraph.neullabs.com) · [Docs](https://docs.neullabs.com/fast-langgraph) · [Changelog](CHANGELOG.md) · [Support Policy](SUPPORT.md) · [GitHub](https://github.com/neul-labs/fast-langgraph)
 
 ## Why Fast-LangGraph?
 
@@ -179,10 +179,12 @@ Checkpoint serialization, sustained state updates and end-to-end graph execution
 
 > **Note**: Rust excels at complex state operations. For simple dict operations, Python's built-in dict (implemented in C) is already highly optimized. See [BENCHMARK.md](BENCHMARK.md) for detailed results.
 
-## Requirements
+## Requirements & Support Policy
 
-- Python 3.10+
+- Python 3.10+ (follows upstream Python EOL; see [SUPPORT.md](SUPPORT.md))
 - Tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15))
+- Versioning, LangGraph compatibility matrix, and deprecation notice policy: [SUPPORT.md](SUPPORT.md)
+- Release history: [CHANGELOG.md](CHANGELOG.md)
 
 ## Documentation
 

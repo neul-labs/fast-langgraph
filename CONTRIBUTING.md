@@ -18,9 +18,10 @@ If you have a fix or workaround, mention it — even partial information helps.
 1. **Fork** the repository and create a feature branch from `main`.
 2. **Make focused changes**: keep each PR scoped to one logical change.
 3. **Add tests** for new behavior or bug fixes when there's a reasonable place to put them.
-4. **Run existing tests** locally and ensure they pass.
-5. **Write a clear commit message** that explains *why* the change is needed, not just *what* changed.
-6. **Open a PR** with a description that covers motivation, approach, and any tradeoffs.
+4. **Update `CHANGELOG.md`**: add a concise entry under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for any user-facing change (added, changed, deprecated, removed, fixed, or security). Purely internal refactors, CI tweaks, or minor doc typos can skip a changelog entry.
+5. **Run existing tests** locally and ensure they pass.
+6. **Write a clear commit message** that explains *why* the change is needed, not just *what* changed.
+7. **Open a PR** with a description that covers motivation, approach, and any tradeoffs.
 
 Smaller, well-described PRs are merged faster than large multi-purpose ones.
 
@@ -61,6 +62,7 @@ yet. Delete the entry when the fix lands — that is what keeps the job honest.
 
 - Update the README or docs site (`documentation/`) when public behavior changes.
 - New features that are reachable from the public API need at least a one-paragraph note.
+- Update [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]` for user-facing changes, and update [SUPPORT.md](SUPPORT.md) if supported Python or LangGraph versions change.
 
 ## Areas that need help
 

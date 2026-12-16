@@ -311,7 +311,9 @@ cargo clippy -- -D warnings
 uv run ruff check .
 ```
 
-4. **Update documentation** if needed
+4. **Update documentation and changelog**:
+   - Update docs if public behavior changed
+   - Add an entry under `## [Unreleased]` in `CHANGELOG.md` for user-facing changes
 
 5. **Commit with clear message**:
 ```bash

@@ -31,7 +31,7 @@ This policy covers the source code in this repository. It does not cover:
 
 ## Supported versions
 
-This project is under active development. Security fixes are typically applied to the `main` branch and the most recent tagged release. Older versions may not receive backports unless specifically requested.
+This project is under active development. Security fixes are typically applied to the `main` branch and the most recent tagged release. Older versions may not receive backports unless specifically requested. See [SUPPORT.md](SUPPORT.md) for the full versioning, LangGraph, and Python support policy.
 
 ## Out-of-scope research
 
