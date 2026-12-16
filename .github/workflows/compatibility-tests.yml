@@ -5,12 +5,19 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Run weekly on Sundays at 02:00 UTC against the latest LangGraph release
+    - cron: '0 2 * * 0'
   workflow_dispatch:
     inputs:
       langgraph_branch:
-        description: 'LangGraph branch to test against'
+        description: 'LangGraph branch or tag to test against'
         required: false
         default: 'main'
+
+permissions:
+  contents: write
+  issues: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -42,7 +49,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install dependencies
-        run: uv sync --all-extras
+        run: uv sync --all-extras --upgrade-package langgraph
 
       - name: Build extension
         run: uv run maturin develop --release
@@ -54,7 +61,7 @@ jobs:
           # Run LangGraph tests with Fast LangGraph shim applied
           # The script automatically ignores tests with complex fixture requirements
           # Generates COMPATIBILITY.md report
-          python scripts/test_compatibility.py --branch $LANGGRAPH_BRANCH -v --keep -- -v -x
+          uv run python scripts/test_compatibility.py --branch "$LANGGRAPH_BRANCH" -v --keep -- -v -x
 
       - name: Upload compatibility report
         if: always()
@@ -63,6 +70,17 @@ jobs:
           name: compatibility-report
           path: COMPATIBILITY.md
           retention-days: 30
+
+      - name: Commit updated COMPATIBILITY.md
+        if: |
+          always() &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
+          hashFiles('COMPATIBILITY.md') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add COMPATIBILITY.md
+          git diff --staged --quiet || (git commit -m "docs: update COMPATIBILITY.md [skip ci]" && git push)
 
       - name: Upload test environment
         if: failure()
@@ -95,7 +113,7 @@ jobs:
               return;
             }
 
-            github.rest.issues.create({
+            await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
               title: 'LangGraph Compatibility Test Failed',

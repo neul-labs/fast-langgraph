@@ -558,6 +558,7 @@ def store():
 | Metric | Value |
 |--------|-------|
 | **Test Date** | {now} |
+| **Python Version** | {sys.version.split()[0]} |
 | **LangGraph Version** | {langgraph_info['version']} |
 | **LangGraph Branch** | {langgraph_info['branch']} |
 | **LangGraph Commit** | `{langgraph_info['commit']}` |
