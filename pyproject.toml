@@ -67,7 +67,7 @@ build-backend = "maturin"
 python-source = "."
 module-name = "fast_langgraph.fast_langgraph"
 bindings = "pyo3"
-features = ["python"]
+features = ["python", "extension-module"]
 strip = true
 
 [tool.uv]

@@ -346,8 +346,8 @@ mod tests {
         assert_eq!(executor.edges.len(), 1);
     }
 
-    #[tokio::test]
-    async fn test_simple_execution() {
+    #[test]
+    fn test_simple_execution() {
         pyo3::prepare_freethreaded_python();
 
         Python::with_gil(|py| {
@@ -393,8 +393,8 @@ mod tests {
         });
     }
 
-    #[tokio::test]
-    async fn test_linear_graph() {
+    #[test]
+    fn test_linear_graph() {
         pyo3::prepare_freethreaded_python();
 
         Python::with_gil(|py| {

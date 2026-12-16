@@ -58,11 +58,8 @@ cargo build --release
 
 ### Testing
 ```bash
-# Run Rust tests
-cargo test
-
-# Run Rust tests without Python features
-cargo test --no-default-features
+# Run Rust unit tests (same command as CI; extension-module is enabled separately by maturin)
+cargo test --verbose
 
 # Run Python tests
 uv run pytest tests/
