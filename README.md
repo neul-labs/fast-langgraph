@@ -134,6 +134,20 @@ print(call_llm.cache_stats())
 # {'hits': 1, 'misses': 1, 'size': 1}
 ```
 
+Or plug directly into LangChain / LangGraph's global LLM cache via `set_llm_cache()`:
+
+```python
+from langchain_core.globals import set_llm_cache
+from fast_langgraph import RustLLMCache, RustSQLiteLLMCache
+from fast_langgraph.langchain_cache import RustLangChainCache
+
+# In-memory LRU cache
+set_llm_cache(RustLangChainCache(RustLLMCache(max_size=1000)))
+
+# Or persistent SQLite cache with optional TTL
+set_llm_cache(RustLangChainCache(RustSQLiteLLMCache("llm_cache.db", max_age_seconds=3600)))
+```
+
 ### 4. Optimized State Updates
 
 Efficient state merging for high-frequency updates:

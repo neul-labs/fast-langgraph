@@ -126,6 +126,7 @@ __all__ = [
     # LLM cache
     "RustLLMCache",
     "RustSQLiteLLMCache",
+    "RustLangChainCache",
     # State merge operations
     "merge_dicts",
     "deep_merge_dicts",
@@ -164,6 +165,15 @@ __all__ = [
 def is_rust_available() -> bool:
     """Check if the Rust extension is available."""
     return _rust_available
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import optional integration helpers such as RustLangChainCache."""
+    if name == "RustLangChainCache":
+        from .langchain_cache import RustLangChainCache
+
+        return RustLangChainCache
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # Auto-patch if environment variable is set (support both old and new env var names)

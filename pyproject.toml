@@ -52,6 +52,7 @@ docs = [
 ]
 test = [
     "langgraph>=0.1.0",
+    "langchain-core>=0.2.0",
 ]
 integration = [
     "langgraph>=0.1.0",
