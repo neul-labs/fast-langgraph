@@ -52,6 +52,7 @@ docs = [
 ]
 test = [
     "langgraph>=0.1.0",
+    "langgraph-checkpoint-sqlite>=2.0.0",
 ]
 integration = [
     "langgraph>=0.1.0",
