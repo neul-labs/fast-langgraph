@@ -55,12 +55,30 @@ def create_accelerated_apply_writes(
             RESUME,
             RETURN,
         )
-        from langgraph.pregel._call import task_path_str  # type: ignore[attr-defined]
+
+        try:
+            from langgraph.pregel._algo import (
+                task_path_str,  # type: ignore[attr-defined]
+            )
+        except ImportError:
+            try:
+                from langgraph.pregel._call import (  # type: ignore[attr-defined, no-redef]
+                    task_path_str,
+                )
+            except ImportError:
+
+                def task_path_str(tup: Any) -> str:
+                    return (
+                        f"~{', '.join(task_path_str(x) for x in tup)}"
+                        if isinstance(tup, (tuple, list))
+                        else f"{tup:010d}" if isinstance(tup, int) else str(tup)
+                    )
+
         from langgraph.pregel._log import logger
 
         # Sort tasks (same as original)
         tasks = sorted(tasks, key=lambda t: task_path_str(t.path[:3]))
-        _bump_step = any(t.triggers for t in tasks)  # noqa: F841
+        bump_step = any(t.triggers for t in tasks)
 
         # Update seen versions (same as original)
         for task in tasks:
@@ -127,9 +145,27 @@ def create_accelerated_apply_writes(
             if next_version is not None:
                 for chan in updated_list:
                     checkpoint["channel_versions"][chan] = next_version
-                    updated_channels.add(chan)
-            else:
-                updated_channels.update(updated_list)
+                    # unavailable channels can't trigger tasks, so don't add them
+                    if channels[chan].is_available():
+                        updated_channels.add(chan)
+
+        # Channels that weren't updated in this step are notified of a new step
+        if bump_step:
+            empty_seq: tuple[Any, ...] = ()
+            for chan in channels:
+                if channels[chan].is_available() and chan not in updated_channels:
+                    if channels[chan].update(empty_seq) and next_version is not None:
+                        checkpoint["channel_versions"][chan] = next_version
+                        if channels[chan].is_available():
+                            updated_channels.add(chan)
+
+        # If this is (tentatively) the last superstep, notify all channels of finish
+        if bump_step and updated_channels.isdisjoint(trigger_to_nodes):
+            for chan in channels:
+                if channels[chan].finish() and next_version is not None:
+                    checkpoint["channel_versions"][chan] = next_version
+                    if channels[chan].is_available():
+                        updated_channels.add(chan)
 
         return updated_channels
 

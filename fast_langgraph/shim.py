@@ -28,14 +28,49 @@ Usage:
 """
 
 import importlib
+import importlib.metadata
+import re
 import sys
 import warnings
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Tuple
+
+# Supported LangGraph version range for internal Pregel shims
+MIN_LANGGRAPH_VERSION: Tuple[int, ...] = (0, 2, 0)
+MAX_LANGGRAPH_VERSION_EXCLUSIVE: Tuple[int, ...] = (2, 0, 0)
+SUPPORTED_LANGGRAPH_RANGE = ">=0.2.0,<2.0.0"
 
 # Track what we've patched
 _patched_functions: Dict[str, Any] = {}
 _original_functions: Dict[str, Any] = {}
 _executor_cache_patched: bool = False
+
+
+def _parse_version_tuple(version_str: str) -> Tuple[int, ...] | None:
+    """Parse major.minor.patch from a PEP 440 version string."""
+    match = re.match(r"^\s*(\d+)\.(\d+)(?:\.(\d+))?", version_str)
+    if not match:
+        return None
+    return tuple(int(part or 0) for part in match.groups())
+
+
+def is_langgraph_version_supported(version_str: str | None = None) -> Tuple[bool, str]:
+    """Check whether the installed ``langgraph`` version is in the supported shim range."""
+    if version_str is None:
+        try:
+            version_str = importlib.metadata.version("langgraph")
+        except importlib.metadata.PackageNotFoundError:
+            return False, "langgraph is not installed"
+
+    parsed = _parse_version_tuple(version_str)
+    if parsed is None:
+        return False, f"unrecognized langgraph version {version_str!r}"
+
+    if not (MIN_LANGGRAPH_VERSION <= parsed < MAX_LANGGRAPH_VERSION_EXCLUSIVE):
+        return (
+            False,
+            f"langgraph {version_str} is outside supported range {SUPPORTED_LANGGRAPH_RANGE}",
+        )
+    return True, version_str
 
 
 def patch_langgraph(verbose: bool = True) -> bool:
@@ -83,18 +118,30 @@ def patch_langgraph(verbose: bool = True) -> bool:
         except Exception as e:
             patches_failed.append(f"executor_cache ({e})")
 
-    # 2. Patch apply_writes with Rust acceleration
-    try:
-        from .algo_shims import create_accelerated_apply_writes
+    # 2. Patch apply_writes with Rust acceleration (only for supported LangGraph versions)
+    supported_lg, lg_info = is_langgraph_version_supported()
+    if not supported_lg:
+        reason = f"apply_writes skipped ({lg_info})"
+        patches_failed.append(reason)
+        warnings.warn(
+            f"Skipping apply_writes shim: {lg_info}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    else:
+        try:
+            from .algo_shims import create_accelerated_apply_writes
 
-        if _patch_function(
-            "langgraph.pregel._algo", "apply_writes", create_accelerated_apply_writes
-        ):
-            patches_applied.append("apply_writes (1.2x speedup)")
-    except ImportError as e:
-        patches_failed.append(f"apply_writes ({e})")
-    except Exception as e:
-        patches_failed.append(f"apply_writes ({e})")
+            if _patch_function(
+                "langgraph.pregel._algo",
+                "apply_writes",
+                create_accelerated_apply_writes,
+            ):
+                patches_applied.append("apply_writes (1.2x speedup)")
+        except ImportError as e:
+            patches_failed.append(f"apply_writes ({e})")
+        except Exception as e:
+            patches_failed.append(f"apply_writes ({e})")
 
     # Print summary
     if verbose:
