@@ -105,10 +105,10 @@ from langgraph.graph import StateGraph
 Drop-in replacement for LangGraph's SQLite checkpointer:
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 
 # Rust-backed replacement for the default SQLite checkpointer
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 graph = graph.compile(checkpointer=checkpointer)
 ```
 

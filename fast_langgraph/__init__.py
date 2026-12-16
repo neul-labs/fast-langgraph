@@ -123,6 +123,7 @@ __all__ = [
     # Fast checkpoint
     "RustCheckpointer",
     "RustSQLiteCheckpointer",
+    "RustSqliteSaver",
     # LLM cache
     "RustLLMCache",
     "RustSQLiteLLMCache",
@@ -164,6 +165,15 @@ __all__ = [
 def is_rust_available() -> bool:
     """Check if the Rust extension is available."""
     return _rust_available
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import optional integration helpers such as RustSqliteSaver."""
+    if name == "RustSqliteSaver":
+        from .checkpoint_wrapper import RustSqliteSaver
+
+        return RustSqliteSaver
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # Auto-patch if environment variable is set (support both old and new env var names)
