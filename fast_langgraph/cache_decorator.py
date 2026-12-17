@@ -1,7 +1,9 @@
+
 """
 Python wrapper for the Rust cached decorator to provide Pythonic interface.
 """
 
+from functools import update_wrapper
 from typing import Any, Callable, Optional, TypeVar
 
 from .fast_langgraph import RustFunctionCache
@@ -13,20 +15,20 @@ class _CachedWrapper:
     """Internal type for the cached decorator wrapper to satisfy mypy."""
 
     def __init__(self, func: Callable[..., Any], cache: RustFunctionCache) -> None:
-        self.__wrapped__ = func
         self._cache = cache
-        self.__name__ = getattr(func, "__name__", "cached_function")
-        self.__doc__ = getattr(func, "__doc__", None)
+        update_wrapper(self, func)
 
     def __repr__(self) -> str:
         return f"<cached wrapper for {self.__name__}>"
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        result = self._cache.get(args, kwargs if kwargs else None)
-        if result is not None:
-            return result
+        cache_kwargs = kwargs if kwargs else None
+
+        if self._cache.contains(args, cache_kwargs):
+            return self._cache.get(args, cache_kwargs)
+
         result = self.__wrapped__(*args, **kwargs)
-        self._cache.put(args, result, kwargs if kwargs else None)
+        self._cache.put(args, result, cache_kwargs)
         return result
 
     def cache_stats(self) -> Any:
@@ -68,12 +70,9 @@ def cached(func: Optional[Callable[..., Any]] = None, *, max_size: int = 1000) -
         wrapper = _CachedWrapper(f, cache)
         return wrapper
 
-    # Support both @cached and @cached(max_size=100)
     if func is None:
-        # Called with parameters: @cached(max_size=100)
         return decorator
     else:
-        # Called without parameters: @cached
         return decorator(func)
 
 
