@@ -6,14 +6,13 @@ authors = [{ name = "Neul Labs", email = "contact@neullabs.com" }]
 maintainers = [{ name = "Neul Labs", email = "contact@neullabs.com" }]
 license = { text = "MIT" }
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 keywords = ["langgraph", "rust", "performance", "graph", "ai", "fast"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -140,7 +139,7 @@ ignore = [
 "scripts/*" = ["F401", "F841", "E402", "F541", "I001", "B007"]  # scripts have relaxed linting
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 exclude = ["\\.venv"]
 warn_return_any = true
 warn_unused_configs = true

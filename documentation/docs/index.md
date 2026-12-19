@@ -91,7 +91,7 @@ result = graph.invoke(
 
 ## Requirements
 
-- Python 3.9+
+- Python 3.10+
 - Works with any LangGraph version
 
 ## Project Metadata
