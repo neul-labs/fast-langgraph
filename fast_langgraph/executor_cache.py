@@ -10,8 +10,28 @@ instead of creating new ones each time, which saves ~20ms per invocation.
 
 import atexit
 import threading
-from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Dict, Optional, Tuple
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
+from functools import partial
+from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
+
+T = TypeVar("T")
+
+
+class ContextThreadPoolExecutor(ThreadPoolExecutor):
+    """
+    ThreadPoolExecutor that runs each task in a copy of the submitter's context.
+
+    LangChain's own executor does the same, and LangGraph relies on it: the
+    current runnable config lives in a context variable, so ``interrupt()``,
+    ``get_config()`` and friends only work in worker threads if the context is
+    carried over. ``map`` goes through ``submit``, so it is covered too.
+    """
+
+    def submit(  # type: ignore[override]
+        self, fn: Callable[..., T], /, *args: Any, **kwargs: Any
+    ) -> "Future[T]":
+        return super().submit(partial(copy_context().run, fn, *args, **kwargs))
 
 
 class ExecutorCache:
@@ -60,7 +80,7 @@ class ExecutorCache:
                     del self._cache[cache_key]
 
             # Create new executor
-            executor = ThreadPoolExecutor(
+            executor = ContextThreadPoolExecutor(
                 max_workers=max_workers, thread_name_prefix=thread_name_prefix
             )
             self._cache[cache_key] = executor
