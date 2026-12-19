@@ -242,6 +242,44 @@ def test_cached_decorator_wrapped():
     assert decorated.__wrapped__ is original_func
 
 
+def test_cached_decorator_caches_none_results():
+    """Test that None results are cached and counted as cache hits."""
+    call_count = 0
+
+    @cached
+    def returns_none(value):
+        nonlocal call_count
+        call_count += 1
+        return None
+
+    assert returns_none("same") is None
+    assert returns_none("same") is None
+    assert returns_none("same") is None
+
+    assert call_count == 1
+
+    stats = returns_none.cache_stats()
+    assert stats["misses"] == 1
+    assert stats["hits"] == 2
+    assert stats["size"] == 1
+
+
+def test_cached_decorator_preserves_function_metadata():
+    """Test that cached decorator preserves wrapped function metadata."""
+
+    def original_func(x: int) -> int:
+        """Original function documentation."""
+        return x * 2
+
+    decorated = cached(original_func)
+
+    assert decorated.__name__ == original_func.__name__
+    assert decorated.__qualname__ == original_func.__qualname__
+    assert decorated.__module__ == original_func.__module__
+    assert decorated.__doc__ == original_func.__doc__
+    assert decorated.__wrapped__ is original_func
+
+
 def test_ttl_cache_basic():
     """Test TTL cache basic operations."""
     cache = RustTTLCache(max_size=100, ttl=1.0)  # 1 second TTL
