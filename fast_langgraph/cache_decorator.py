@@ -1,4 +1,3 @@
-
 """
 Python wrapper for the Rust cached decorator to provide Pythonic interface.
 """
@@ -27,6 +26,8 @@ class _CachedWrapper:
         if self._cache.contains(args, cache_kwargs):
             return self._cache.get(args, cache_kwargs)
 
+        # Record the miss: contains() does not update the statistics.
+        self._cache.get(args, cache_kwargs)
         result = self.__wrapped__(*args, **kwargs)
         self._cache.put(args, result, cache_kwargs)
         return result
@@ -70,9 +71,12 @@ def cached(func: Optional[Callable[..., Any]] = None, *, max_size: int = 1000) -
         wrapper = _CachedWrapper(f, cache)
         return wrapper
 
+    # Support both @cached and @cached(max_size=100)
     if func is None:
+        # Called with parameters: @cached(max_size=100)
         return decorator
     else:
+        # Called without parameters: @cached
         return decorator(func)
 
 

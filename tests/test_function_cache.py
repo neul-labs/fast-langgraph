@@ -1,4 +1,3 @@
-
 """
 Tests for Rust function caching module.
 """
