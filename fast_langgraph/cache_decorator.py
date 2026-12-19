@@ -13,6 +13,10 @@ F = TypeVar("F", bound=Callable[..., Any])
 class _CachedWrapper:
     """Internal type for the cached decorator wrapper to satisfy mypy."""
 
+    # Set by functools.update_wrapper in __init__.
+    __wrapped__: Callable[..., Any]
+    __name__: str
+
     def __init__(self, func: Callable[..., Any], cache: RustFunctionCache) -> None:
         self._cache = cache
         update_wrapper(self, func)
