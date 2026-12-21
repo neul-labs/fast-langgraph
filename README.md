@@ -6,7 +6,7 @@
 
 **Rust accelerators for [LangGraph](https://github.com/langchain-ai/langgraph) — Rust-backed checkpointing, state updates and caching.** Drop-in components that move LangGraph's hot paths (checkpoint persistence, state merging, executor reuse and LLM response caching) into Rust.
 
-> **Status:** Checkpoint and state-update speedups are being re-measured against LangGraph's own `InMemorySaver` and `SqliteSaver` on real checkpoints ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)). The shim is tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15)).
+> **Status:** Checkpoint and state-update speedups are being re-measured against LangGraph's own `InMemorySaver` and `SqliteSaver` on real checkpoints ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)). CI runs the test suite against the LangGraph version locked in `uv.lock` (1.1.10) and the latest LangGraph 1.3.x.
 
 **Links:** [Website](https://fast-langgraph.neullabs.com) · [Docs](https://docs.neullabs.com/fast-langgraph) · [GitHub](https://github.com/neul-labs/fast-langgraph)
 
@@ -182,7 +182,7 @@ Checkpoint serialization, sustained state updates and end-to-end graph execution
 ## Requirements
 
 - Python 3.10+
-- Tested with LangGraph 1.0.5 and 1.1.10; newer releases are not yet covered by CI ([#15](https://github.com/neul-labs/fast-langgraph/issues/15))
+- Tested in CI with LangGraph 1.1.10 (locked, Python 3.10-3.13) and the latest LangGraph 1.3.x (Python 3.12 and 3.13; LangGraph 1.3 needs Python 3.11+). The upstream-test compatibility run is tracked in [#15](https://github.com/neul-labs/fast-langgraph/issues/15).
 
 ## Documentation
 
