@@ -379,6 +379,12 @@ async def async_checkpointer():
     from langgraph.checkpoint.memory import MemorySaver
     return MemorySaver()
 
+# Durability modes, parametrized the same way as upstream's conftest
+@pytest.fixture(params=["sync", "async", "exit"])
+def durability(request):
+    """Checkpoint durability mode"""
+    return request.param
+
 # Store fixture for tests that need it
 @pytest.fixture
 def store():
@@ -408,6 +414,8 @@ def store():
             "--ignore=tests/test_runnable.py",  # needs trio optional dep
             "--ignore=tests/test_runtime.py",  # needs trio optional dep
             "--ignore=tests/test_utils.py",  # needs trio optional dep
+            # needs langgraph-checkpoint-postgres and a running Postgres server
+            "--ignore=tests/test_prune_postgres.py",
             "--ignore-glob=**/test_cache.py",
             "-o", "addopts=",  # Override pytest.ini settings
         ]
@@ -634,6 +642,7 @@ python scripts/test_compatibility.py --branch v0.2.0 -v
             "test_runnable.py": "Requires `trio` optional dependency",
             "test_runtime.py": "Requires `trio` optional dependency",
             "test_utils.py": "Requires `trio` optional dependency",
+            "test_prune_postgres.py": "Requires `langgraph-checkpoint-postgres` and a running Postgres server",
             "**/test_cache.py": "Cache tests not applicable",
         }
         for pattern, reason in reasons.items():
