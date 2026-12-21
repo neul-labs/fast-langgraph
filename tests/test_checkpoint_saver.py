@@ -8,6 +8,7 @@ interrupt/resume flow with a human-approval interrupt.
 
 import asyncio
 import operator
+import sys
 from collections.abc import Callable
 from typing import Annotated, Any, List, TypedDict
 
@@ -260,17 +261,28 @@ def test_human_approval_interrupt_and_resume(saver: BaseCheckpointSaver) -> None
     assert out["result"] == "draft for refund (sent)"
     assert app.get_state(config).next == ()
 
-    # A second thread is rejected, through the async API this time.
-    config2 = _config("approval-2")
 
-    async def run() -> dict:
-        await app.ainvoke(
-            {"request": "upgrade", "approved": False, "result": ""}, config2
+@pytest.mark.skipif(
+    sys.version_info < (3, 11),
+    reason="LangGraph's interrupt() in async runs needs Python 3.11+ "
+    "(contextvars are not passed to asyncio tasks before 3.11)",
+)
+def test_human_approval_interrupt_and_resume_async(
+    saver: BaseCheckpointSaver,
+) -> None:
+    app = _approval_graph(saver)
+    config = _config("approval-async")
+
+    async def run() -> tuple:
+        first = await app.ainvoke(
+            {"request": "upgrade", "approved": False, "result": ""}, config
         )
-        return await app.ainvoke(Command(resume="no"), config2)
+        return first, await app.ainvoke(Command(resume="no"), config)
 
-    out2 = asyncio.run(run())
-    assert out2["result"] == "draft for upgrade (rejected)"
+    first, out = asyncio.run(run())
+    assert "__interrupt__" in first
+    assert out["approved"] is False
+    assert out["result"] == "draft for upgrade (rejected)"
 
 
 def test_interrupt_before_and_resume(saver: BaseCheckpointSaver) -> None:
