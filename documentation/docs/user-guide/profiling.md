@@ -184,10 +184,10 @@ print(f"Cache stats: {call_llm.cache_stats()}")
 ## Profiling Checkpoints
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 from fast_langgraph.profiler import GraphProfiler
 
-checkpointer = RustSQLiteCheckpointer("test.db")
+checkpointer = RustSqliteSaver("test.db")
 app = graph.compile(checkpointer=checkpointer)
 
 profiler = GraphProfiler()

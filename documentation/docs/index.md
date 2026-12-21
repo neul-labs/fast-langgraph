@@ -61,7 +61,7 @@ For the largest speedups, use Rust components directly:
 
 ```python
 from fast_langgraph import (
-    RustSQLiteCheckpointer,  # 5-6x faster checkpointing
+    RustSqliteSaver,  # LangGraph saver on the Rust SQLite store
     cached,                   # LLM response caching
     langgraph_state_update,   # Fast state merging
 )
@@ -70,7 +70,7 @@ from fast_langgraph import (
 ## Quick Example
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer, cached
+from fast_langgraph import RustSqliteSaver, cached
 from langgraph.graph import StateGraph
 
 # Cache LLM responses
@@ -79,7 +79,7 @@ def call_llm(prompt):
     return llm.invoke(prompt)
 
 # Use fast checkpointing
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 graph = graph.compile(checkpointer=checkpointer)
 
 # Run with automatic state persistence

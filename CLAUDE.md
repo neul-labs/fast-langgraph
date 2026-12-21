@@ -134,7 +134,7 @@ fast_langgraph.shim.patch_langgraph()
 For maximum performance, use Rust components directly:
 ```python
 from fast_langgraph import (
-    RustSQLiteCheckpointer,  # 5-6x faster checkpointing
+    RustSqliteSaver,  # LangGraph saver on the Rust SQLite store
     cached,                   # LLM response caching
     langgraph_state_update,   # Fast state merging
 )
@@ -149,7 +149,7 @@ from fast_langgraph import (
 
 This is a performance-focused project with specific benchmarking requirements:
 - Channels operations achieve 70-80x performance improvements
-- Checkpoint operations are 5-6x faster
+- Checkpoint speed figures are being re-measured (#13)
 - Memory usage is reduced by 50-80%
 - Always run benchmarks when making performance-critical changes
 

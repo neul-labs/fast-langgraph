@@ -1,19 +1,21 @@
 # Checkpointing
 
-Fast-LangGraph provides a high-performance checkpointer for state persistence.
+Fast-LangGraph provides LangGraph checkpoint savers backed by Rust storage.
 
-## RustSQLiteCheckpointer
+## RustSqliteSaver
 
-A drop-in replacement for LangGraph's SQLite checkpointer with 5-6x better performance.
+A LangGraph checkpoint saver (`BaseCheckpointSaver`) that stores checkpoints in a SQLite file through the Rust `RustSQLiteCheckpointer` store. It passes the base capabilities of LangGraph's checkpoint conformance suite and supports `interrupt()` and resume. `RustSqliteSaver(":memory:")` keeps data in memory instead; `RustCheckpointSaver()` is the same in-memory saver.
+
+Speed figures are being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)).
 
 ### Basic Usage
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 from langgraph.graph import StateGraph
 
 # Create checkpointer
-checkpointer = RustSQLiteCheckpointer("checkpoints.db")
+checkpointer = RustSqliteSaver("checkpoints.db")
 
 # Build your graph
 graph = StateGraph(YourState)
@@ -29,33 +31,14 @@ config = {"configurable": {"thread_id": "conversation-1"}}
 result = app.invoke({"messages": [HumanMessage(content="Hello")]}, config)
 ```
 
-### Why It's Faster
-
-| Optimization | Benefit |
-|-------------|---------|
-| Rust serialization (serde) | 10-100x faster than Python json |
-| Prepared statements | Eliminates SQL parsing overhead |
-| Transaction batching | Reduces disk I/O |
-| Efficient memory layout | Less copying |
-
-### Performance by State Size
-
-| State Size | Rust | Python (deepcopy) | Speedup |
-|------------|------|-------------------|---------|
-| 3.8 KB | 0.35 ms | 15.29 ms | **43x** |
-| 35 KB | 0.29 ms | 52.00 ms | **178x** |
-| 235 KB | 0.28 ms | 206.21 ms | **737x** |
-
-Rust's advantage grows with state complexity.
-
 ## Common Patterns
 
 ### Conversation Persistence
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 
-checkpointer = RustSQLiteCheckpointer("conversations.db")
+checkpointer = RustSqliteSaver("conversations.db")
 app = graph.compile(checkpointer=checkpointer)
 
 def chat(user_id: str, message: str):
@@ -85,7 +68,7 @@ app.invoke({"messages": [HumanMessage(content="Hi there")]}, bob_config)
 ### Resuming Conversations
 
 ```python
-checkpointer = RustSQLiteCheckpointer("app.db")
+checkpointer = RustSqliteSaver("app.db")
 app = graph.compile(checkpointer=checkpointer)
 
 # First session
@@ -108,7 +91,7 @@ Access historical state:
 ```python
 from langgraph.checkpoint.base import CheckpointTuple
 
-checkpointer = RustSQLiteCheckpointer("debug.db")
+checkpointer = RustSqliteSaver("debug.db")
 app = graph.compile(checkpointer=checkpointer)
 
 config = {"configurable": {"thread_id": "debug-session"}}
@@ -130,13 +113,13 @@ for cp in checkpoints:
 
 ```python
 # Relative path (current directory)
-checkpointer = RustSQLiteCheckpointer("checkpoints.db")
+checkpointer = RustSqliteSaver("checkpoints.db")
 
 # Absolute path
-checkpointer = RustSQLiteCheckpointer("/var/data/app/checkpoints.db")
+checkpointer = RustSqliteSaver("/var/data/app/checkpoints.db")
 
 # In-memory (for testing)
-checkpointer = RustSQLiteCheckpointer(":memory:")
+checkpointer = RustSqliteSaver(":memory:")
 ```
 
 ### Database Size
@@ -188,12 +171,12 @@ def cleanup_old_checkpoints(db_path, days=30):
 
 ## Comparison with LangGraph Checkpointers
 
-| Feature | RustSQLiteCheckpointer | LangGraph SQLiteSaver |
-|---------|------------------------|----------------------|
-| Performance | 5-6x faster | Baseline |
-| API Compatibility | Full | N/A |
-| Dependencies | Included in fast-langgraph | langgraph |
-| State Serialization | Rust (serde) | Python (json) |
+| Feature | RustSqliteSaver | LangGraph SqliteSaver |
+|---------|-----------------|-----------------------|
+| Performance | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | Baseline |
+| Saver contract | Base capabilities of LangGraph's conformance suite | Full |
+| Dependencies | fast-langgraph + langgraph | langgraph-checkpoint-sqlite |
+| State serialization | LangGraph's serializer (`JsonPlusSerializer`), stored through the Rust store | LangGraph's serializer |
 
 ## Migration from LangGraph
 
@@ -205,8 +188,8 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 checkpointer = SqliteSaver.from_conn_string("checkpoints.db")
 
 # After (Fast-LangGraph)
-from fast_langgraph import RustSQLiteCheckpointer
-checkpointer = RustSQLiteCheckpointer("checkpoints.db")
+from fast_langgraph import RustSqliteSaver
+checkpointer = RustSqliteSaver("checkpoints.db")
 ```
 
 Both use compatible SQLite schemas, so existing databases work.
@@ -235,7 +218,7 @@ except sqlite3.Error as e:
 ```python
 # tests/test_graph.py
 def test_conversation():
-    checkpointer = RustSQLiteCheckpointer(":memory:")
+    checkpointer = RustSqliteSaver(":memory:")
     app = graph.compile(checkpointer=checkpointer)
     # Test without leaving files
 ```

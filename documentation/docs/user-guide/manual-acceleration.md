@@ -6,8 +6,8 @@ For maximum performance, use Rust components directly. These require code change
 
 ```python
 from fast_langgraph import (
-    # Checkpointing (5-6x faster)
-    RustSQLiteCheckpointer,
+    # Checkpointing
+    RustSqliteSaver,
 
     # Caching
     cached,           # Decorator for any function
@@ -25,23 +25,23 @@ from fast_langgraph import (
 
 | Component | Speedup | Best For |
 |-----------|---------|----------|
-| `RustSQLiteCheckpointer` | **5-6x** | Persistent state storage |
+| `RustSqliteSaver` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | Persistent state storage |
 | `@cached` decorator | **10x+** | LLM calls with repeated prompts |
 | `langgraph_state_update` | **13-46x** | High-frequency state updates |
 | `RustLLMCache` | **10x** | Direct cache control |
 | `RustTTLCache` | **10x** | Time-based cache expiration |
 
-## RustSQLiteCheckpointer
+## RustSqliteSaver
 
-Drop-in replacement for LangGraph's SQLite checkpointer with 5-6x better performance.
+A LangGraph checkpoint saver (`BaseCheckpointSaver`) that stores checkpoints in SQLite through the Rust store. Speed figures are being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)).
 
 ### Basic Usage
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 
 # Create checkpointer
-checkpointer = RustSQLiteCheckpointer("checkpoints.db")
+checkpointer = RustSqliteSaver("checkpoints.db")
 
 # Use with LangGraph
 graph = graph.compile(checkpointer=checkpointer)
@@ -53,30 +53,7 @@ result = graph.invoke(
 )
 ```
 
-### Why It's Faster
-
-The Rust checkpointer optimizes:
-
-1. **Serialization** - JSON encoding in Rust (serde) vs Python's json module
-2. **Batching** - Groups writes to reduce SQLite transactions
-3. **Prepared statements** - Reuses compiled SQL
-
-```
-Python checkpoint flow:
-  dict → json.dumps → sqlite3.execute → disk
-
-Rust checkpoint flow:
-  dict → PyO3 extract → serde_json → rusqlite → disk
-        └── happens once ──┘└── native speed ──┘
-```
-
-### Performance by State Size
-
-| State Size | Rust | Python (deepcopy) | Speedup |
-|------------|------|-------------------|---------|
-| 3.8 KB | 0.35 ms | 15.29 ms | **43x** |
-| 35 KB | 0.29 ms | 52.00 ms | **178x** |
-| 235 KB | 0.28 ms | 206.21 ms | **737x** |
+Speed figures for the saver are being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)).
 
 ## The @cached Decorator
 
@@ -251,7 +228,7 @@ All manual components work together:
 
 ```python
 from fast_langgraph import (
-    RustSQLiteCheckpointer,
+    RustSqliteSaver,
     cached,
     langgraph_state_update,
 )
@@ -263,7 +240,7 @@ def call_llm(prompt):
     return llm.invoke(prompt)
 
 # Fast state persistence
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 
 # Build and compile graph
 graph = StateGraph(State)
@@ -281,7 +258,7 @@ profiler.print_report()
 
 | Use Case | Component |
 |----------|-----------|
-| Stateful conversations | `RustSQLiteCheckpointer` |
+| Stateful conversations | `RustSqliteSaver` |
 | Repeated LLM prompts | `@cached` decorator |
 | RAG with document caching | `RustLLMCache` |
 | Session data with timeout | `RustTTLCache` |

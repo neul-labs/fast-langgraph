@@ -161,6 +161,19 @@ __all__ = [
 ]
 
 
+_SAVERS = ("RustSqliteSaver", "RustCheckpointSaver")
+
+
+def __getattr__(name: str) -> Any:
+    # The LangGraph savers import langgraph, which is not a hard dependency,
+    # so they are loaded on first use.
+    if name in _SAVERS:
+        from . import checkpoint_wrapper
+
+        return getattr(checkpoint_wrapper, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 def is_rust_available() -> bool:
     """Check if the Rust extension is available."""
     return _rust_available

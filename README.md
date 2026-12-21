@@ -74,7 +74,7 @@ For maximum performance, use Rust components directly. These require small code 
 
 ```python
 from fast_langgraph import (
-    RustSQLiteCheckpointer,  # Rust-backed SQLite checkpointing
+    RustSqliteSaver,         # LangGraph saver on the Rust SQLite store
     cached,                   # LLM response caching
     langgraph_state_update,   # Fast state merging
 )
@@ -82,7 +82,7 @@ from fast_langgraph import (
 
 | Component | Speedup | When to Use |
 |-----------|---------|-------------|
-| `RustSQLiteCheckpointer` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | State persistence |
+| `RustSqliteSaver` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | State persistence |
 | `@cached` decorator | **~10x** (simulated LLM calls, 90% hit rate) | Repeated LLM calls |
 | `langgraph_state_update` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | High-frequency state updates |
 
@@ -102,15 +102,17 @@ from langgraph.graph import StateGraph
 
 ### 2. Fast Checkpointing (Biggest Impact)
 
-Drop-in replacement for LangGraph's SQLite checkpointer:
+A LangGraph checkpoint saver that stores checkpoints in SQLite through the Rust store:
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 
-# Rust-backed replacement for the default SQLite checkpointer
-checkpointer = RustSQLiteCheckpointer("state.db")
+# A LangGraph BaseCheckpointSaver backed by the Rust SQLite store
+checkpointer = RustSqliteSaver("state.db")
 graph = graph.compile(checkpointer=checkpointer)
 ```
+
+`RustSqliteSaver` passes LangGraph's checkpoint conformance suite (base capabilities) and supports interrupts and resume. `RustCheckpointSaver()` is the in-memory equivalent. `RustSQLiteCheckpointer` itself is the low-level Rust key/value store underneath; it is not a LangGraph saver, so pass `RustSqliteSaver` to `compile()`.
 
 ### 3. LLM Response Caching
 

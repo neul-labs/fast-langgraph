@@ -12,7 +12,7 @@ from fast_langgraph import (
     RustTTLCache,
 
     # Checkpointing
-    RustSQLiteCheckpointer,
+    RustSqliteSaver,
 
     # State operations
     langgraph_state_update,
@@ -147,35 +147,41 @@ cache.get("key")  # None (expired)
 
 ## Checkpointing
 
-### RustSQLiteCheckpointer
+### RustSqliteSaver
 
-High-performance SQLite checkpointer for LangGraph.
+A LangGraph checkpoint saver (`BaseCheckpointSaver`) that stores checkpoints in SQLite through the Rust `RustSQLiteCheckpointer` store. Needs `langgraph` installed.
 
 ```python
-class RustSQLiteCheckpointer:
-    def __init__(self, path: str): ...
+class RustSqliteSaver(BaseCheckpointSaver):
+    def __init__(self, path: str, *, compression: str | None = None, serde=None): ...
 ```
 
 **Constructor Parameters:**
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `path` | `str` | SQLite database path. Use `:memory:` for in-memory |
+| `path` | `str` | SQLite database path. `":memory:"` keeps data in memory for the life of the saver |
+| `compression` | `str \| None` | `"zstd"` (or `"lz4"` if built with that feature) to compress stored records |
+| `serde` | serializer | LangGraph serializer; defaults to `JsonPlusSerializer` |
 
 **LangGraph Interface:**
 
-Implements the standard LangGraph checkpointer interface:
-
 | Method | Description |
 |--------|-------------|
-| `put(config, checkpoint, metadata)` | Save checkpoint |
-| `get(config)` | Retrieve checkpoint |
-| `list(config)` | List checkpoints |
+| `get_tuple(config)` / `aget_tuple` | The checkpoint named in `config`, or the thread's latest |
+| `list(config, *, filter, before, limit)` / `alist` | Checkpoints, newest first |
+| `put(config, checkpoint, metadata, new_versions)` / `aput` | Save a checkpoint; returns its config |
+| `put_writes(config, writes, task_id, task_path)` / `aput_writes` | Save a task's pending writes |
+| `delete_thread(thread_id)` / `adelete_thread` | Delete a thread's checkpoints and writes |
+
+`RustCheckpointSaver()` has the same interface and keeps data in the in-memory Rust store.
+
+`RustSQLiteCheckpointer(path, compression=None)` is the low-level Rust key/value store under `RustSqliteSaver` (`put(thread_id, checkpoint_id, dict)`, `get`, `list_checkpoints`, `delete`, `clear_thread`, `stats`). It is not a LangGraph saver and cannot be passed to `compile()`.
 
 **Example:**
 
 ```python
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 app = graph.compile(checkpointer=checkpointer)
 
 result = app.invoke(

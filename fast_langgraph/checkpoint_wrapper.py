@@ -1,9 +1,16 @@
 """
 LangGraph checkpoint savers backed by the Rust checkpoint stores.
 
-``RustCheckpointSaver`` is a ``langgraph.checkpoint.base.BaseCheckpointSaver``
-that keeps its records in the in-memory Rust ``RustCheckpointer``. Pass it to
-``graph.compile(checkpointer=...)`` like any other LangGraph saver.
+Two ``langgraph.checkpoint.base.BaseCheckpointSaver`` classes, for
+``graph.compile(checkpointer=...)``:
+
+* ``RustSqliteSaver(path)`` keeps records in a SQLite file through the Rust
+  ``RustSQLiteCheckpointer`` store.
+* ``RustCheckpointSaver()`` keeps records in the in-memory Rust
+  ``RustCheckpointer`` store.
+
+``RustSQLiteCheckpointer`` and ``RustCheckpointer`` themselves are low-level
+key/value stores, not LangGraph savers; use these classes with LangGraph.
 
 How it stores data:
 
@@ -373,3 +380,49 @@ class RustCheckpointSaver(_RustStoreSaver):
                 "Build the Rust extension with: uv run maturin develop --release"
             ) from e
         super().__init__(RustCheckpointer(), serde=serde)
+
+
+class RustSqliteSaver(_RustStoreSaver):
+    """LangGraph checkpoint saver that keeps checkpoints in a SQLite file.
+
+    Storage goes through the Rust ``RustSQLiteCheckpointer``. The database
+    survives restarts, so a thread can be resumed by a new process.
+
+    Args:
+        path: SQLite database file. ``":memory:"`` keeps everything in memory
+            for the life of the saver (it uses the in-memory Rust store, since
+            the SQLite store opens a new connection for every call).
+        compression: Optional ``"zstd"`` (or ``"lz4"`` if the extension was
+            built with that feature) to compress stored records.
+        serde: Optional LangGraph serializer; defaults to ``JsonPlusSerializer``.
+
+    Example::
+
+        from fast_langgraph import RustSqliteSaver
+
+        graph = builder.compile(checkpointer=RustSqliteSaver("state.db"))
+        graph.invoke(inputs, {"configurable": {"thread_id": "1"}})
+    """
+
+    def __init__(
+        self,
+        path: str,
+        *,
+        compression: str | None = None,
+        serde: Any = None,
+    ) -> None:
+        try:
+            from .fast_langgraph import RustCheckpointer, RustSQLiteCheckpointer
+        except ImportError as e:
+            raise ImportError(
+                "RustSQLiteCheckpointer not available. "
+                "Build the Rust extension with: uv run maturin develop --release"
+            ) from e
+        path = str(path)
+        self.path = path
+        store = (
+            RustCheckpointer()
+            if path == ":memory:"
+            else RustSQLiteCheckpointer(path, compression)
+        )
+        super().__init__(store, serde=serde)

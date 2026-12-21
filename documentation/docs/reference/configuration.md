@@ -89,16 +89,16 @@ For `RustTTLCache`, choose TTL based on data freshness requirements:
 ### Checkpointer Path
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 
 # File-based (persistent)
-checkpointer = RustSQLiteCheckpointer("./data/checkpoints.db")
+checkpointer = RustSqliteSaver("./data/checkpoints.db")
 
 # In-memory (testing)
-checkpointer = RustSQLiteCheckpointer(":memory:")
+checkpointer = RustSqliteSaver(":memory:")
 
 # Absolute path
-checkpointer = RustSQLiteCheckpointer("/var/lib/myapp/state.db")
+checkpointer = RustSqliteSaver("/var/lib/myapp/state.db")
 ```
 
 ## Production Configuration
@@ -115,7 +115,7 @@ os.environ.setdefault("FAST_LANGGRAPH_LOG_LEVEL", "WARNING")
 
 # Import after setting env vars
 import fast_langgraph
-from fast_langgraph import RustSQLiteCheckpointer, cached
+from fast_langgraph import RustSqliteSaver, cached
 
 # Production cache settings
 LLM_CACHE_SIZE = int(os.getenv("LLM_CACHE_SIZE", "5000"))
@@ -125,7 +125,7 @@ CHECKPOINT_PATH = os.getenv("CHECKPOINT_PATH", "/var/lib/app/state.db")
 def call_llm(prompt):
     return llm.invoke(prompt)
 
-checkpointer = RustSQLiteCheckpointer(CHECKPOINT_PATH)
+checkpointer = RustSqliteSaver(CHECKPOINT_PATH)
 ```
 
 ### Docker Configuration

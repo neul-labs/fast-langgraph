@@ -23,7 +23,7 @@ Direct usage of Rust components for **maximum performance**. Requires small code
 
 | Component | Speedup | When to Use |
 |-----------|---------|-------------|
-| `RustSQLiteCheckpointer` | **5-6x** | State persistence |
+| `RustSqliteSaver` | Being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)) | State persistence |
 | `@cached` decorator | **10x+** | Repeated LLM calls (with 90% hit rate) |
 | `langgraph_state_update` | **13-46x** | High-frequency state updates |
 
@@ -50,9 +50,9 @@ def call_llm(prompt):
 Fast state persistence for conversation history and time-travel debugging.
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 app = graph.compile(checkpointer=checkpointer)
 ```
 
@@ -99,7 +99,7 @@ flowchart TD
     B -->|Yes| C[Enable automatic acceleration]
     B -->|No| D{What's slow?}
 
-    D -->|State persistence| E[Use RustSQLiteCheckpointer]
+    D -->|State persistence| E[Use RustSqliteSaver]
     D -->|Repeated API calls| F[Use @cached decorator]
     D -->|State updates| G[Use langgraph_state_update]
     D -->|Don't know| H[Use GraphProfiler]
@@ -120,7 +120,7 @@ All features work together seamlessly:
 
 ```python
 import fast_langgraph
-from fast_langgraph import RustSQLiteCheckpointer, cached
+from fast_langgraph import RustSqliteSaver, cached
 from fast_langgraph.profiler import GraphProfiler
 
 # 1. Enable automatic acceleration
@@ -132,7 +132,7 @@ def call_llm(prompt):
     return llm.invoke(prompt)
 
 # 3. Use fast checkpointing
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 app = graph.compile(checkpointer=checkpointer)
 
 # 4. Profile to verify improvements

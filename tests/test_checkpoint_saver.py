@@ -21,10 +21,18 @@ from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 from langgraph.types import Command, interrupt  # noqa: E402
 
-from fast_langgraph.checkpoint_wrapper import RustCheckpointSaver  # noqa: E402
+from fast_langgraph.checkpoint_wrapper import (  # noqa: E402
+    RustCheckpointSaver,
+    RustSqliteSaver,
+)
 
 SAVER_FACTORIES: dict[str, Callable[[Any], BaseCheckpointSaver]] = {
     "RustCheckpointSaver": lambda tmp_path: RustCheckpointSaver(),
+    "RustSqliteSaver": lambda tmp_path: RustSqliteSaver(str(tmp_path / "cp.db")),
+    "RustSqliteSaver-zstd": lambda tmp_path: RustSqliteSaver(
+        str(tmp_path / "cpz.db"), compression="zstd"
+    ),
+    "RustSqliteSaver-memory": lambda tmp_path: RustSqliteSaver(":memory:"),
 }
 
 
@@ -309,3 +317,52 @@ def test_delete_thread(saver: BaseCheckpointSaver) -> None:
     assert saver.get_tuple(_config("keep")) is not None
     threads = {t.config["configurable"]["thread_id"] for t in saver.list(None)}
     assert threads == {"keep"}
+
+
+# ---------------------------------------------------------------------------
+# RustSqliteSaver specifics
+# ---------------------------------------------------------------------------
+
+
+def test_sqlite_saver_survives_a_new_saver_instance(tmp_path: Any) -> None:
+    path = str(tmp_path / "persist.db")
+    _approval_graph(RustSqliteSaver(path)).invoke(
+        {"request": "refund", "approved": False, "result": ""}, _config("p")
+    )
+    # A new saver on the same file (as after a process restart) can resume.
+    app = _approval_graph(RustSqliteSaver(path))
+    assert app.get_state(_config("p")).next == ("ask_human",)
+    out = app.invoke(Command(resume="yes"), _config("p"))
+    assert out["result"] == "draft for refund (sent)"
+
+
+def test_top_level_import() -> None:
+    import fast_langgraph
+
+    assert fast_langgraph.RustSqliteSaver is RustSqliteSaver
+    assert fast_langgraph.RustCheckpointSaver is RustCheckpointSaver
+    assert issubclass(fast_langgraph.RustSqliteSaver, BaseCheckpointSaver)
+
+
+def test_readme_checkpointing_example(tmp_path: Any, monkeypatch: Any) -> None:
+    """The README's checkpointing snippet runs as written."""
+    import re
+    from pathlib import Path
+
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+    section = readme.split("### 2. Fast Checkpointing", 1)[1]
+    snippet = re.search(r"```python\n(.*?)```", section, re.S)
+    assert snippet is not None
+    code = snippet.group(1)
+    assert "RustSqliteSaver(" in code and "compile(checkpointer=" in code
+
+    monkeypatch.chdir(tmp_path)
+    graph = StateGraph(CountState)
+    graph.add_node("inc", lambda s: {"n": s["n"] + 1, "log": ["inc"]})
+    graph.add_edge(START, "inc")
+    graph.add_edge("inc", END)
+    namespace: dict[str, Any] = {"graph": graph}
+    exec(code, namespace)
+    app = namespace["graph"]
+    assert app.invoke({"n": 1, "log": []}, _config("readme"))["n"] == 2
+    assert (tmp_path / "state.db").exists()

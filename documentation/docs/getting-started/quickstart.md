@@ -49,7 +49,7 @@ Automatic Acceleration:
   ✓ apply_writes: ENABLED (1.2x speedup)
 
 Manual Components Available:
-  ✓ RustSQLiteCheckpointer
+  ✓ RustSqliteSaver
   ✓ RustLLMCache
 ```
 
@@ -57,16 +57,16 @@ Manual Components Available:
 
 For maximum performance, use Rust components directly.
 
-### 1. Fast Checkpointing (5-6x speedup)
+### 1. Rust-backed Checkpointing
 
 Replace LangGraph's checkpointer with the Rust version:
 
 ```python
-from fast_langgraph import RustSQLiteCheckpointer
+from fast_langgraph import RustSqliteSaver
 from langgraph.graph import StateGraph
 
 # Create fast checkpointer
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 
 # Build your graph
 graph = StateGraph(YourState)
@@ -75,7 +75,7 @@ graph = StateGraph(YourState)
 # Compile with fast checkpointing
 app = graph.compile(checkpointer=checkpointer)
 
-# Use as normal - state persistence is now 5-6x faster
+# Use as normal
 result = app.invoke(
     {"messages": [HumanMessage(content="Hello")]},
     config={"configurable": {"thread_id": "user-123"}}
@@ -136,7 +136,7 @@ Here's a full example combining multiple acceleration features:
 
 ```python
 import fast_langgraph
-from fast_langgraph import RustSQLiteCheckpointer, cached
+from fast_langgraph import RustSqliteSaver, cached
 from langgraph.graph import StateGraph, MessagesState
 from langchain_openai import ChatOpenAI
 
@@ -165,7 +165,7 @@ graph.set_entry_point("chatbot")
 graph.set_finish_point("chatbot")
 
 # Compile with fast checkpointing
-checkpointer = RustSQLiteCheckpointer("conversations.db")
+checkpointer = RustSqliteSaver("conversations.db")
 app = graph.compile(checkpointer=checkpointer)
 
 # Run
@@ -181,7 +181,7 @@ print(result["messages"][-1].content)
 
 1. **Use automatic acceleration first** - It's free performance with zero code changes
 
-2. **Add checkpointing for stateful apps** - `RustSQLiteCheckpointer` provides the biggest speedup for most applications
+2. **Add checkpointing for stateful apps** - `RustSqliteSaver` is a LangGraph checkpoint saver on the Rust SQLite store (speed figures are being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13)))
 
 3. **Cache LLM calls** - If you have any repeated prompts, `@cached` can save significant API costs
 

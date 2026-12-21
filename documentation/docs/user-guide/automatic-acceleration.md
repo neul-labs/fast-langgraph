@@ -71,7 +71,7 @@ Automatic Acceleration:
   ✓ apply_writes: ENABLED (1.2x speedup)
 
 Manual Components Available:
-  ✓ RustSQLiteCheckpointer
+  ✓ RustSqliteSaver
   ✓ RustLLMCache
   ✓ RustTTLCache
 ```
@@ -125,7 +125,7 @@ Automatic and manual acceleration work together:
 
 ```python
 import fast_langgraph
-from fast_langgraph import RustSQLiteCheckpointer, cached
+from fast_langgraph import RustSqliteSaver, cached
 
 # Enable automatic acceleration
 fast_langgraph.shim.patch_langgraph()
@@ -135,7 +135,7 @@ fast_langgraph.shim.patch_langgraph()
 def call_llm(prompt):
     return llm.invoke(prompt)
 
-checkpointer = RustSQLiteCheckpointer("state.db")
+checkpointer = RustSqliteSaver("state.db")
 app = graph.compile(checkpointer=checkpointer)
 ```
 
@@ -143,7 +143,7 @@ This gives you:
 
 - **2.3x** from executor caching (automatic)
 - **1.2x** from apply_writes (automatic)
-- **5-6x** from RustSQLiteCheckpointer (manual)
+- RustSqliteSaver (manual): speed figures being re-measured ([#13](https://github.com/neul-labs/fast-langgraph/issues/13))
 - **10x+** from LLM caching (manual)
 
 ## Troubleshooting
