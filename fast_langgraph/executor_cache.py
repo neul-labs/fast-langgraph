@@ -5,7 +5,7 @@ This module provides a cached executor pool that eliminates the overhead
 of creating and destroying thread pools for each graph invocation.
 
 Key optimization: Reuse ThreadPoolExecutor instances across invocations
-instead of creating new ones each time, which saves ~20ms per invocation.
+instead of creating new ones each time.
 """
 
 import atexit
@@ -168,7 +168,7 @@ def patch_langchain_executor() -> bool:
     """
     Patch LangChain's executor creation to use cached executors.
 
-    This is the key optimization that eliminates 20ms overhead per invocation.
+    Executors are created once per max_workers value and reused.
     """
     try:
         from langchain_core.runnables import config as lc_config
@@ -197,7 +197,6 @@ def patch_langchain_executor() -> bool:
         lc_config.get_executor_for_config = get_executor_for_config_cached  # type: ignore[assignment]
 
         print("✓ Patched LangChain executor to use caching")
-        print("  Expected speedup: 2-3x for graph invocations")
         return True
 
     except ImportError:

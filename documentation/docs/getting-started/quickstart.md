@@ -42,15 +42,18 @@ fast_langgraph.shim.print_status()
 
 Output:
 ```
-Fast-LangGraph Acceleration Status
-==================================
-Automatic Acceleration:
-  ✓ Executor caching: ENABLED (2.3x speedup)
-  ✓ apply_writes: ENABLED (1.2x speedup)
+Fast LangGraph Acceleration Status
+========================================
 
-Manual Components Available:
-  ✓ RustSQLiteCheckpointer
-  ✓ RustLLMCache
+Automatic (transparent patching):
+  ✓ executor_cache
+  ✓ apply_writes
+
+Manual (explicit usage required):
+  ✓ rust_checkpointer: available
+  ✓ rust_cache: available
+
+Summary: All automatic acceleration enabled (2 patches), 2 manual components available
 ```
 
 ## Manual Acceleration
