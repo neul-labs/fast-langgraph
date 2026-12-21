@@ -5,11 +5,11 @@ This module provides automatic patching of LangGraph with high-performance
 Rust implementations. When enabled, it transparently accelerates:
 
 **Automatic (via shim):**
-- Thread pool executor caching (2.3x speedup) - eliminates 20ms overhead per invocation
-- apply_writes acceleration (1.2x speedup) - Rust-based channel updates
+- Thread pool executor caching - reuses executors instead of creating one per invocation
+- apply_writes acceleration - Rust-based channel updates
 
 **Manual (requires explicit usage):**
-- RustSQLiteCheckpointer - drop-in replacement for checkpointing (5-6x faster)
+- RustSQLiteCheckpointer - Rust-backed SQLite checkpoint storage
 - RustLLMCache / @cached decorator - LLM response caching
 - langgraph_state_update - optimized state merging
 
@@ -44,12 +44,12 @@ def patch_langgraph(verbose: bool = True) -> bool:
 
     This function enables transparent performance improvements by patching:
 
-    1. **Thread Pool Executor Caching** (2.3x speedup)
+    1. **Thread Pool Executor Caching**
        - Patches langchain_core.runnables.config.get_executor_for_config
-       - Eliminates ~20ms overhead per graph invocation
+       - Avoids creating a new thread pool on every graph invocation
        - Reuses ThreadPoolExecutor instances across calls
 
-    2. **apply_writes Acceleration** (1.2x speedup)
+    2. **apply_writes Acceleration**
        - Patches langgraph.pregel._algo.apply_writes
        - Uses Rust FastChannelUpdater for batch channel updates
 
@@ -70,14 +70,14 @@ def patch_langgraph(verbose: bool = True) -> bool:
     patches_applied = []
     patches_failed = []
 
-    # 1. Patch executor caching (biggest win - 2.3x speedup)
+    # 1. Patch executor caching
     if not _executor_cache_patched:
         try:
             from .executor_cache import patch_langchain_executor
 
             if patch_langchain_executor():
                 _executor_cache_patched = True
-                patches_applied.append("executor_cache (2.3x speedup)")
+                patches_applied.append("executor_cache")
         except ImportError:
             patches_failed.append("executor_cache (langchain_core not available)")
         except Exception as e:
@@ -90,7 +90,7 @@ def patch_langgraph(verbose: bool = True) -> bool:
         if _patch_function(
             "langgraph.pregel._algo", "apply_writes", create_accelerated_apply_writes
         ):
-            patches_applied.append("apply_writes (1.2x speedup)")
+            patches_applied.append("apply_writes")
     except ImportError as e:
         patches_failed.append(f"apply_writes ({e})")
     except Exception as e:
@@ -103,8 +103,8 @@ def patch_langgraph(verbose: bool = True) -> bool:
             for patch in patches_applied:
                 print(f"  • {patch}")
             print()
-            print("  For additional speedups, use these manually:")
-            print("  • RustSQLiteCheckpointer - 5-6x faster checkpointing")
+            print("  Available for manual use:")
+            print("  • RustSQLiteCheckpointer - Rust-backed checkpoint storage")
             print("  • @cached decorator - LLM response caching")
         else:
             print("✓ Fast LangGraph loaded (no automatic patches applied)")
