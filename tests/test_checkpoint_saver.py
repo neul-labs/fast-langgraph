@@ -9,6 +9,8 @@ interrupt/resume flow with a human-approval interrupt.
 import asyncio
 import operator
 import sys
+import threading
+import time
 from collections.abc import Callable
 from typing import Annotated, Any, List, TypedDict
 
@@ -211,16 +213,23 @@ def test_failed_node_keeps_successful_writes_pending(
     saver: BaseCheckpointSaver,
 ) -> None:
     calls = {"flaky": 0}
+    # The two nodes run in parallel. If flaky raised before steady finished,
+    # LangGraph would cancel steady and its write would never be saved, so
+    # flaky waits for steady before failing.
+    steady_done = threading.Event()
 
     class S(TypedDict):
         log: Annotated[List[str], operator.add]
 
     def steady(state: S) -> dict:
+        steady_done.set()
         return {"log": ["steady"]}
 
     def flaky(state: S) -> dict:
         calls["flaky"] += 1
         if calls["flaky"] == 1:
+            steady_done.wait(timeout=5)
+            time.sleep(0.05)  # let steady's return reach the runner
             raise RuntimeError("boom")
         return {"log": ["flaky"]}
 
