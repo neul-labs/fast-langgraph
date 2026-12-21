@@ -407,3 +407,86 @@ def test_empty_node_profiler_print(capsys):
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def _linear_graph(**nodes):
+    from langgraph.graph import START, StateGraph
+
+    graph = StateGraph(dict)
+    previous = START
+    for name, action in nodes.items():
+        graph.add_node(name, action)
+        graph.add_edge(previous, name)
+        previous = name
+    return graph.compile()
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_callback_linear(asynchronous):
+    import asyncio
+
+    profiler = GraphProfiler()
+    graph = _linear_graph(first=lambda s: s, second=lambda s: s, third=lambda s: s)
+    config = {"callbacks": [profiler.callback_handler()]}
+    if asynchronous:
+        asyncio.run(graph.ainvoke({}, config))
+    else:
+        graph.invoke({}, config)
+    assert profiler.get_summary()["total_runs"] == 1
+    stats = profiler.node_profiler.get_stats()
+    assert {k: v["count"] for k, v in stats.items()} == {"first": 1, "second": 1, "third": 1}
+
+
+def test_callback_parallel():
+    from langgraph.graph import START, StateGraph
+    from typing_extensions import TypedDict
+
+    class State(TypedDict):
+        value: int
+
+    def pause(state):
+        time.sleep(0.05)
+        return {}
+
+    graph = StateGraph(State)
+    for name in ("left", "right"):
+        graph.add_node(name, pause)
+        graph.add_edge(START, name)
+    profiler = GraphProfiler()
+    graph.compile().invoke({"value": 0}, {"callbacks": [profiler.callback_handler()]})
+    stats = profiler.node_profiler.get_stats()
+    for name in ("left", "right"):
+        assert stats[name]["min_time"] >= 0.05
+
+
+def test_callback_nested_runnable():
+    from langchain_core.runnables import RunnableLambda
+
+    def node(state):
+        return RunnableLambda(lambda x: x, name="outer").invoke(state)
+
+    profiler = GraphProfiler()
+    _linear_graph(outer=node).invoke({}, {"callbacks": [profiler.callback_handler()]})
+    assert profiler.node_profiler.get_stats()["outer"]["count"] == 1
+
+
+def test_callback_failure():
+    failure = ValueError("failed")
+
+    def fail(state):
+        raise failure
+
+    profiler = GraphProfiler()
+    with pytest.raises(ValueError) as caught:
+        _linear_graph(error=fail).invoke({}, {"callbacks": [profiler.callback_handler()]})
+    assert caught.value is failure
+    stats = profiler.node_profiler.get_stats()["error"]
+    assert stats["errors"] == stats["count"] == 1
+    assert stats["total_time"] > 0
+
+
+def test_callback_subgraph():
+    profiler = GraphProfiler()
+    graph = _linear_graph(parent=_linear_graph(child=lambda state: state))
+    graph.invoke({}, {"callbacks": [profiler.callback_handler()]})
+    assert set(profiler.node_profiler.get_stats()) == {"parent", "parent:child"}

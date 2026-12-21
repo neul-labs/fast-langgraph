@@ -8,7 +8,11 @@ import json
 import time
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Any, Callable, Dict, Iterator, List, Optional, TypeVar
+from threading import Lock
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, TypeVar
+
+if TYPE_CHECKING:
+    from .profiler_callback import ProfilerCallbackHandler
 
 
 class NodeProfiler:
@@ -17,35 +21,42 @@ class NodeProfiler:
     def __init__(self) -> None:
         self.node_times: Dict[str, List[float]] = defaultdict(list)
         self.node_counts: Dict[str, int] = defaultdict(int)
-        self.current_node: Optional[str] = None
-        self.start_time: Optional[float] = None
+        self.errors: Dict[str, int] = defaultdict(int)
+        self._lock = Lock()
+
+    def record(self, node_name: str, elapsed: float, error: bool = False) -> None:
+        """Record one completed execution, including failed attempts."""
+        with self._lock:
+            self.node_times[node_name].append(elapsed)
+            self.node_counts[node_name] += 1
+            self.errors[node_name] += int(error)
 
     @contextmanager
     def profile_node(self, node_name: str) -> Iterator[None]:
         """Context manager to profile a single node execution."""
-        self.current_node = node_name
-        self.start_time = time.perf_counter()
+        start = time.perf_counter()
         try:
             yield
-        finally:
-            elapsed = time.perf_counter() - self.start_time
-            self.node_times[node_name].append(elapsed)
-            self.node_counts[node_name] += 1
-            self.current_node = None
-            self.start_time = None
+        except BaseException:
+            self.record(node_name, time.perf_counter() - start, error=True)
+            raise
+        else:
+            self.record(node_name, time.perf_counter() - start)
 
     def get_stats(self) -> Dict[str, Dict[str, float]]:
         """Get profiling statistics for all nodes."""
         stats: Dict[str, Dict[str, float]] = {}
-        for node_name, times in self.node_times.items():
-            if times:
-                stats[node_name] = {
-                    "count": float(self.node_counts[node_name]),
-                    "total_time": sum(times),
-                    "avg_time": sum(times) / len(times),
-                    "min_time": min(times),
-                    "max_time": max(times),
-                }
+        with self._lock:
+            for node_name, times in self.node_times.items():
+                if times:
+                    stats[node_name] = {
+                        "count": float(self.node_counts[node_name]),
+                        "errors": self.errors[node_name],
+                        "total_time": sum(times),
+                        "avg_time": sum(times) / len(times),
+                        "min_time": min(times),
+                        "max_time": max(times),
+                    }
         return stats
 
     def print_report(self) -> None:
@@ -97,7 +108,7 @@ class GraphProfiler:
     def __init__(self) -> None:
         self.node_profiler = NodeProfiler()
         self.graph_runs: List[Dict[str, Any]] = []
-        self.current_run_start: Optional[float] = None
+        self._run_lock = Lock()
         self.checkpoints_saved = 0
         self.checkpoints_loaded = 0
         self.cache_hits = 0
@@ -106,20 +117,27 @@ class GraphProfiler:
     @contextmanager
     def profile_run(self) -> Iterator["GraphProfiler"]:
         """Context manager to profile an entire graph run."""
-        self.current_run_start = time.perf_counter()
-        run_data: Dict[str, Any] = {
-            "start_time": self.current_run_start,
-            "nodes_executed": [],
-        }
-
+        start = time.perf_counter()
         try:
             yield self
         finally:
-            elapsed = time.perf_counter() - self.current_run_start
-            run_data["total_time"] = elapsed
-            run_data["end_time"] = time.perf_counter()
-            self.graph_runs.append(run_data)
-            self.current_run_start = None
+            self._record_run(start)
+
+    def _record_run(self, start: float) -> None:
+        end = time.perf_counter()
+        with self._run_lock:
+            self.graph_runs.append({
+                "start_time": start,
+                "end_time": end,
+                "total_time": end - start,
+                "nodes_executed": [],
+            })
+
+    def callback_handler(self) -> "ProfilerCallbackHandler":
+        """Return a callback for graph.invoke or graph.ainvoke."""
+        from .profiler_callback import ProfilerCallbackHandler
+
+        return ProfilerCallbackHandler(self)
 
     def record_checkpoint_save(self) -> None:
         """Record a checkpoint save operation."""
