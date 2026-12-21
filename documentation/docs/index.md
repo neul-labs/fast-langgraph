@@ -96,7 +96,7 @@ result = graph.invoke(
 
 ## Project Metadata
 
-- **Author:** Dipankar Sarkar (<me@dipankar.name>)
+- **Author:** Dipankar Sarkar
 - **Organization:** Neul Labs
 - **Repository:** [https://github.com/neul-labs/fast-langgraph](https://github.com/neul-labs/fast-langgraph)
 - **License:** MIT
