@@ -436,10 +436,6 @@ def test_decorator_repr():
     assert "my_function" in repr_str or "wrapper" in repr_str
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
-
-
 class _Multiplier:
     """Module-level, because the instance is pickled into the cache key."""
 
@@ -506,3 +502,96 @@ def test_function_that_changes_an_argument_is_not_cached():
     items = []
     assert [append(items), append(items)] == [1, 2]
     assert append([]) == 1
+
+
+@pytest.mark.asyncio
+async def test_cached_async_function():
+    """The awaited result is cached, not the coroutine."""
+    calls = []
+
+    @cached(max_size=10)
+    async def double(x, offset=0):
+        calls.append(x)
+        return 2 * x + offset
+
+    assert await double(3) == 6
+    assert await double(3) == 6
+    assert await double(3, offset=1) == 7
+    assert calls == [3, 3]
+
+    stats = double.cache_stats()
+    assert (stats["hits"], stats["misses"]) == (1, 2)
+    assert double.cache_contains(3)
+
+
+@pytest.mark.asyncio
+async def test_cached_async_langgraph_node():
+    """LangGraph recognises the wrapper as an async node."""
+    pytest.importorskip("langgraph")
+    from langgraph.graph import END, START, StateGraph
+
+    calls = []
+
+    @cached
+    async def node(state):
+        calls.append(state)
+        return {"value": state["value"] + 1}
+
+    builder = StateGraph(dict)
+    builder.add_node("node", node)
+    builder.add_edge(START, "node")
+    builder.add_edge("node", END)
+    graph = builder.compile()
+
+    assert await graph.ainvoke({"value": 1}) == {"value": 2}
+    assert await graph.ainvoke({"value": 1}) == {"value": 2}
+    assert len(calls) == 1
+
+
+class _AsyncMultiplier:
+    """Module-level, because the instance is pickled into the cache key."""
+
+    def __init__(self, factor):
+        self.factor = factor
+
+    @cached
+    async def times(self, x):
+        """Multiply x."""
+        return self.factor * x
+
+
+@pytest.mark.asyncio
+async def test_cached_async_method():
+    """An async method is bound, and the instance is part of the cache key."""
+    _AsyncMultiplier.times.cache_clear()
+    double, triple = _AsyncMultiplier(2), _AsyncMultiplier(3)
+
+    assert await double.times(5) == 10
+    assert await double.times(5) == 10
+    assert await triple.times(5) == 15
+
+    stats = double.times.cache_stats()
+    assert (stats["hits"], stats["misses"], stats["size"]) == (1, 2, 2)
+    assert _AsyncMultiplier.times.__doc__ == "Multiply x."
+
+
+class _AsyncCounter:
+    def __init__(self):
+        self.n = 0
+
+    @cached
+    async def bump(self, step):
+        self.n += step
+        return self.n
+
+
+@pytest.mark.asyncio
+async def test_async_method_that_changes_its_instance_is_not_cached():
+    """A cached result would skip the change and go stale."""
+    _AsyncCounter.bump.cache_clear()
+    first = _AsyncCounter()
+    assert [await first.bump(1), await first.bump(1), await first.bump(1)] == [1, 2, 3]
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

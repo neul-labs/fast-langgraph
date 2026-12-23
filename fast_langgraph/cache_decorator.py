@@ -2,6 +2,7 @@
 Python wrapper for the Rust cached decorator to provide Pythonic interface.
 """
 
+import inspect
 import pickle
 from functools import update_wrapper
 from types import MethodType
@@ -65,9 +66,31 @@ class _CachedWrapper:
         return self._cache.invalidate(args, kwargs if kwargs else None)  # type: ignore[no-any-return]
 
 
+class _AsyncCachedWrapper(_CachedWrapper):
+    """Wrapper for ``async def`` functions: caches the awaited result."""
+
+    async def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        cache_kwargs = kwargs if kwargs else None
+
+        if self._cache.contains(args, cache_kwargs):
+            return self._cache.get(args, cache_kwargs)
+
+        # Record the miss: contains() does not update the statistics.
+        self._cache.get(args, cache_kwargs)
+        before = pickle.dumps((args, kwargs))
+        result = await self.__wrapped__(*args, **kwargs)
+        # Same rule as for a sync call: a result is not cached if the call changed
+        # an argument, such as the instance of a method.
+        if pickle.dumps((args, kwargs)) == before:
+            self._cache.put(args, result, cache_kwargs)
+        return result
+
+
 def cached(func: Optional[Callable[..., Any]] = None, *, max_size: int = 1000) -> Any:
     """
     Decorator to cache function results using Rust-based caching.
+
+    For an ``async def`` function the awaited result is cached.
 
     Usage:
         @cached
@@ -88,8 +111,9 @@ def cached(func: Optional[Callable[..., Any]] = None, *, max_size: int = 1000) -
 
     def decorator(f: Callable[..., Any]) -> _CachedWrapper:
         cache = RustFunctionCache(max_size=max_size)
-        wrapper = _CachedWrapper(f, cache)
-        return wrapper
+        if inspect.iscoroutinefunction(f):
+            return _AsyncCachedWrapper(f, cache)
+        return _CachedWrapper(f, cache)
 
     # Support both @cached and @cached(max_size=100)
     if func is None:
