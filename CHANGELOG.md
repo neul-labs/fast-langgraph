@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RustCheckpointSaver` now follows LangGraph's checkpoint saver contract, so it works with `graph.compile(checkpointer=...)`: `put` accepts `new_versions`, metadata and pending writes are kept, `get` returns the latest checkpoint, and the async methods are implemented. It passes LangGraph's checkpoint conformance suite ([#61](https://github.com/neul-labs/fast-langgraph/pull/61)).
 - `@cached` now caches `None` results ([#24](https://github.com/neul-labs/fast-langgraph/pull/24)).
 - `patch_langgraph()` no longer prints hard-coded speed-up figures; it only lists the patches it applied ([#62](https://github.com/neul-labs/fast-langgraph/pull/62)).
+- `enable_all_optimizations()` and `print_optimization_report()` no longer print hard-coded speed-up figures ([#65](https://github.com/neul-labs/fast-langgraph/issues/65)).
 
 ### Changed
 - CI also tests against the latest LangGraph 1.3.x, alongside the version locked in `uv.lock` ([#63](https://github.com/neul-labs/fast-langgraph/pull/63)).
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `langgraph-checkpoint` updated from 2.1.2 to 4.1.1 ([#11](https://github.com/neul-labs/fast-langgraph/pull/11)).
 
 ### Removed
+- `get_optimization_status()` no longer returns `expected_speedup`; it was computed from hard-coded constants rather than measured ([#65](https://github.com/neul-labs/fast-langgraph/issues/65)).
 - Python 3.9 support (end of life).
 
 ## [0.1.15] - 2026-05-07

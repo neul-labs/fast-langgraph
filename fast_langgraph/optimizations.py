@@ -2,8 +2,8 @@
 Unified optimization module for Fast LangGraph.
 
 This module provides a single entry point to enable all optimizations:
-1. Thread pool caching (58% speedup)
-2. RustCheckpointer with MessagePack (2-4x faster checkpoints)
+1. Thread pool caching, which avoids recreating a thread pool executor per invocation
+2. RustCheckpointer with MessagePack serialization
 3. Accelerated apply_writes with FastChannelUpdater
 
 Usage:
@@ -19,8 +19,9 @@ def enable_all_optimizations(verbose: bool = True) -> Dict[str, Any]:
     Enable all Fast LangGraph optimizations.
 
     This function patches LangGraph with high-performance implementations:
-    - Thread pool caching (eliminates 20ms overhead per invocation)
-    - Rust checkpoint serialization (2-4x faster)
+    - Thread pool caching, which reuses a cached executor instead of
+      recreating one on every invocation
+    - Rust checkpoint serialization
     - Accelerated apply_writes with FastChannelUpdater
 
     Args:
@@ -82,7 +83,6 @@ def enable_all_optimizations(verbose: bool = True) -> Dict[str, Any]:
 
     if verbose and results["total_enabled"] > 0:
         print(f"\n✓ Fast LangGraph: {results['total_enabled']} optimizations enabled")
-        print("  Expected speedup: 2-4x for typical workflows")
 
     return results
 
@@ -124,14 +124,13 @@ def get_optimization_status() -> Dict[str, Any]:
     Get the current status of all optimizations.
 
     Returns:
-        Dictionary with optimization status and performance metrics
+        Dictionary with optimization status
     """
     status = {
         "rust_available": False,
         "executor_cache_enabled": False,
         "shim_enabled": False,
         "rust_checkpoint_available": False,
-        "expected_speedup": "1.0x (no optimizations)",
     }
 
     # Check Rust availability
@@ -170,28 +169,12 @@ def get_optimization_status() -> Dict[str, Any]:
     except ImportError:
         pass
 
-    # Calculate expected speedup
-    speedup_factors = []
-    if status["executor_cache_enabled"]:
-        speedup_factors.append(2.33)  # From profiling data
-    if status["shim_enabled"]:
-        speedup_factors.append(1.2)  # Estimated from algo improvements
-    if status["rust_checkpoint_available"]:
-        speedup_factors.append(1.12)  # 10-12% improvement
-
-    if speedup_factors:
-        # Compound speedup (multiplicative)
-        total_speedup = 1.0
-        for factor in speedup_factors:
-            total_speedup *= factor
-        status["expected_speedup"] = f"{total_speedup:.2f}x"
-
     return status
 
 
 def print_optimization_report() -> None:
     """
-    Print a detailed report of optimization status and expected performance.
+    Print a detailed report of which optimizations are currently enabled.
     """
     status = get_optimization_status()
 
@@ -209,9 +192,6 @@ def print_optimization_report() -> None:
     print(
         f"  RustCheckpointer:      {'✓' if status['rust_checkpoint_available'] else '✗'}"
     )
-    print()
-
-    print(f"Expected Performance: {status['expected_speedup']}")
     print()
 
     if not status["rust_available"]:
