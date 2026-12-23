@@ -8,7 +8,7 @@ into the LangGraph execution loop for hot path optimization.
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
-    from . import ChannelManager, PregelAccelerator, TaskScheduler
+    from . import PregelAccelerator
 
     _accelerator_available = True
 except ImportError:
@@ -159,10 +159,10 @@ def accelerate_apply_writes(
     writes: List[Tuple[str, str, Any]],  # (task_id, channel_name, value)
 ) -> Set[str]:
     """
-    Accelerated version of apply_writes from langgraph.pregel._algo.
+    Apply writes to channels, one update per channel.
 
-    This function batches channel updates through Rust for better performance
-    than the standard Python implementation.
+    This runs in Python. Errors that a channel raises, such as LangGraph's
+    InvalidUpdateError, are passed on.
 
     Args:
         channels: Dict of channel_name -> channel instance
@@ -171,39 +171,6 @@ def accelerate_apply_writes(
     Returns:
         Set of channel names that were updated
     """
-    if not _accelerator_available:
-        # Fallback to standard implementation
-        return _python_apply_writes(channels, writes)
-
-    # Group writes by channel
-    channel_writes: Dict[str, List[Any]] = {}
-    for task_id, channel_name, value in writes:
-        if channel_name not in channel_writes:
-            channel_writes[channel_name] = []
-        channel_writes[channel_name].append(value)
-
-    # Apply writes using Rust channel manager
-    cm = ChannelManager()
-    cm.init_channels(channels)
-
-    updated = set()
-    for channel_name, values in channel_writes.items():
-        if channel_name in channels:
-            channel = channels[channel_name]
-            try:
-                if channel.update(values):
-                    updated.add(channel_name)
-            except Exception:
-                pass  # Channel update failed
-
-    return updated
-
-
-def _python_apply_writes(
-    channels: Dict[str, Any],
-    writes: List[Tuple[str, str, Any]],
-) -> Set[str]:
-    """Fallback Python implementation of apply_writes."""
     channel_writes: Dict[str, List[Any]] = {}
     for task_id, channel_name, value in writes:
         if channel_name not in channel_writes:
@@ -213,12 +180,8 @@ def _python_apply_writes(
     updated = set()
     for channel_name, values in channel_writes.items():
         if channel_name in channels:
-            channel = channels[channel_name]
-            try:
-                if channel.update(values):
-                    updated.add(channel_name)
-            except Exception:
-                pass
+            if channels[channel_name].update(values):
+                updated.add(channel_name)
 
     return updated
 
@@ -230,7 +193,7 @@ def accelerate_triggers(
     node_triggers: List[str],
 ) -> bool:
     """
-    Accelerated trigger detection for a node.
+    Trigger detection for a node. This runs in Python.
 
     Checks if any of the node's trigger channels have been updated
     since the node last read them.
@@ -244,24 +207,6 @@ def accelerate_triggers(
     Returns:
         True if node should be triggered, False otherwise
     """
-    if not _accelerator_available:
-        return _python_triggers(channels, versions, seen, node_triggers)
-
-    # Use Rust for fast version comparison
-    _ts = TaskScheduler()  # noqa: F841
-
-    # For now, use Python implementation
-    # TODO: Add direct trigger check to Rust TaskScheduler
-    return _python_triggers(channels, versions, seen, node_triggers)
-
-
-def _python_triggers(
-    channels: Dict[str, Any],
-    versions: Dict[str, int],
-    seen: Dict[str, int],
-    node_triggers: List[str],
-) -> bool:
-    """Python implementation of trigger detection."""
     for chan in node_triggers:
         if chan in channels and channels[chan].is_available():
             if versions.get(chan, 0) > seen.get(chan, -1):
