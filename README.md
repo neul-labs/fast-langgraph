@@ -211,7 +211,11 @@ See the [examples/](examples/) directory for complete working examples:
 
 ## Contributing
 
-Contributions welcome! See [documentation/docs/development/contributing.md](documentation/docs/development/contributing.md) for setup instructions.
+Contributions welcome, from LangGraph and LangChain users especially.
+
+- Start with a [good first issue](https://github.com/neul-labs/fast-langgraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or anything labelled [help wanted](https://github.com/neul-labs/fast-langgraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Each issue lists the files involved and "Done when" criteria.
+- Comment "I'd like to take this" to claim one.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for claiming, PR expectations and checks, and [documentation/docs/development/contributing.md](documentation/docs/development/contributing.md) for setup.
 
 ## Part of the Neul Labs toolchain
 

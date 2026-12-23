@@ -97,7 +97,10 @@ For anything else, open an issue or start a thread in [Discussions](https://gith
 
 - All open work is on the Neul Labs roadmap board: https://github.com/orgs/neul-labs/projects/1. Each item has a priority (P0 is most urgent) and a size (S is under two hours, M about a day, L several days).
 - `good first issue` marks small, self-contained work. `help wanted` means the maintainers would welcome a contribution. `agent-ready` issues name the files involved and have "Done when" criteria, so they suit a coding agent.
-- Comment on an issue to claim it before you start, and link it from your pull request.
+- To claim an issue, comment "I'd like to take this". It is yours for 7 days; if there is no pull request or update by then, it is released for someone else. Link it from your pull request with `Fixes #N`.
+- Good first issues: https://github.com/neul-labs/fast-langgraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22
+- We aim to review pull requests within a few days. Small, focused PRs with a test are merged fastest.
+- Merged contributions count towards your public contributor profile at [neul-labs/talent](https://github.com/neul-labs/talent).
 - Build, test and lint commands for this repository are in `CLAUDE.md`.
 - Ask questions in the Q&A category of this repository's [Discussions](https://github.com/neul-labs/fast-langgraph/discussions).
 - The organization-wide [contributing guide](https://github.com/neul-labs/.github/blob/main/CONTRIBUTING.md) and [code of conduct](https://github.com/neul-labs/.github/blob/main/CODE_OF_CONDUCT.md) also apply.
