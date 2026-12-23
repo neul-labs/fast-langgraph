@@ -2,6 +2,8 @@
 Tests for profiling tools.
 """
 
+import asyncio
+import inspect
 import time
 
 import pytest
@@ -492,6 +494,47 @@ def test_callback_subgraph():
     graph = _linear_graph(parent=_linear_graph(child=lambda state: state))
     graph.invoke({}, {"callbacks": [profiler.callback_handler()]})
     assert set(profiler.node_profiler.get_stats()) == {"parent", "parent:child"}
+
+
+def test_profile_function_keeps_metadata():
+    @profile_function
+    def documented(x: int) -> int:
+        """Return x."""
+        return x
+
+    assert documented.__name__ == "documented"
+    assert documented.__doc__ == "Return x."
+    assert list(inspect.signature(documented).parameters) == ["x"]
+
+
+@pytest.mark.asyncio
+async def test_profile_async_function(capsys):
+    """The time includes the awaited work, not only creating the coroutine."""
+
+    @profile_function
+    async def slow(x):
+        await asyncio.sleep(0.05)
+        return x
+
+    assert inspect.iscoroutinefunction(slow)
+    assert await slow(3) == 3
+
+    name, _, milliseconds, _ = capsys.readouterr().out.split()
+    assert name == "slow"
+    assert float(milliseconds) >= 40
+
+
+def test_profiled_function_keeps_its_langgraph_node_name():
+    pytest.importorskip("langgraph")
+    from langgraph.graph import StateGraph
+
+    @profile_function
+    def my_node(state):
+        return state
+
+    builder = StateGraph(dict)
+    builder.add_node(my_node)
+    assert "my_node" in builder.nodes
 
 
 if __name__ == "__main__":
