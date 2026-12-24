@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `patch_langgraph()` no longer prints hard-coded speed-up figures; it only lists the patches it applied ([#62](https://github.com/neul-labs/fast-langgraph/pull/62)).
 - `@cached` works on methods; the instance is part of the cache key. A cached callable stored as a class attribute is now bound to the instance too, like a plain function; use `staticmethod` to avoid that ([#118](https://github.com/neul-labs/fast-langgraph/pull/118)).
 - `@cached` no longer stores the result of a call that changes its arguments, which could return a stale result later ([#118](https://github.com/neul-labs/fast-langgraph/pull/118)).
+- `RustSQLiteLLMCache.contains` now ignores entries older than `max_age_seconds`, so it agrees with `get` ([#106](https://github.com/neul-labs/fast-langgraph/issues/106)).
 
 ### Added
 - Tests for LangGraph's Functional API (`@entrypoint`, `@task`) with `RustCheckpointSaver`, with and without the shim ([#125](https://github.com/neul-labs/fast-langgraph/issues/125)).

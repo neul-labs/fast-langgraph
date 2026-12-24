@@ -159,6 +159,23 @@ def test_sqlite_llm_cache_max_age():
         assert cache.get("recent_prompt") == "recent_response"
 
 
+@pytest.mark.slow
+def test_sqlite_llm_cache_contains_respects_max_age():
+    """contains() must agree with get() for entries older than max_age_seconds."""
+    import time
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = os.path.join(tmpdir, "llm_cache.db")
+
+        cache = RustSQLiteLLMCache(db_path, max_age_seconds=1)
+        cache.put("stale_prompt", "stale_response")
+
+        time.sleep(2)  # Let the entry expire
+
+        assert cache.get("stale_prompt") is None
+        assert cache.contains("stale_prompt") is False
+
+
 def test_sqlite_llm_cache_cleanup():
     """Test cleanup of expired entries."""
     with tempfile.TemporaryDirectory() as tmpdir:
