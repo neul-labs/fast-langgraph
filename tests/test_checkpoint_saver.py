@@ -21,7 +21,7 @@ pytest.importorskip("langgraph")
 from langgraph.checkpoint.base import BaseCheckpointSaver  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
-from langgraph.types import Command, interrupt  # noqa: E402
+from langgraph.types import Command, StateSnapshot, interrupt  # noqa: E402
 
 from fast_langgraph.checkpoint_wrapper import RustCheckpointSaver  # noqa: E402
 
@@ -60,7 +60,7 @@ class ApprovalState(TypedDict):
     result: str
 
 
-def _approval_graph(checkpointer: BaseCheckpointSaver) -> Any:
+def _approval_graph(checkpointer: BaseCheckpointSaver | None = None) -> Any:
     def draft(state: ApprovalState) -> dict:
         return {"result": f"draft for {state['request']}"}
 
@@ -80,6 +80,14 @@ def _approval_graph(checkpointer: BaseCheckpointSaver) -> Any:
     g.add_edge("draft", "ask_human")
     g.add_edge("ask_human", "finish")
     g.add_edge("finish", END)
+    return g.compile(checkpointer=checkpointer)
+
+
+def _nested_approval_graph(checkpointer: BaseCheckpointSaver) -> Any:
+    g = StateGraph(ApprovalState)
+    g.add_node("review", _approval_graph())
+    g.add_edge(START, "review")
+    g.add_edge("review", END)
     return g.compile(checkpointer=checkpointer)
 
 
@@ -159,21 +167,82 @@ def test_get_tuple_returns_latest_checkpoint(saver: BaseCheckpointSaver) -> None
     assert len(older) == len(history) - 1
 
 
+def _history(app: Any, config: dict) -> list[tuple]:
+    return [
+        (s.values, s.next, s.metadata["step"], s.metadata["source"])
+        for s in app.get_state_history(config)
+    ]
+
+
 def test_history_matches_in_memory_saver(saver: BaseCheckpointSaver) -> None:
     ours = _counter_graph(saver)
     ref = _counter_graph(InMemorySaver())
     for app in (ours, ref):
         app.invoke({"n": 3, "log": []}, _config("h"))
-    ours_hist = list(ours.get_state_history(_config("h")))
-    ref_hist = list(ref.get_state_history(_config("h")))
-    assert [s.values for s in ours_hist] == [s.values for s in ref_hist]
-    assert [s.next for s in ours_hist] == [s.next for s in ref_hist]
-    assert [s.metadata["step"] for s in ours_hist] == [
-        s.metadata["step"] for s in ref_hist
-    ]
-    assert [s.metadata["source"] for s in ours_hist] == [
-        s.metadata["source"] for s in ref_hist
-    ]
+    assert _history(ours, _config("h")) == _history(ref, _config("h"))
+
+
+def test_subgraph_state_and_history_match_in_memory_saver(
+    saver: BaseCheckpointSaver,
+) -> None:
+    config = _config("nested")
+    ours = _nested_approval_graph(saver)
+    ref = _nested_approval_graph(InMemorySaver())
+
+    for app in (ours, ref):
+        first = app.invoke(
+            {"request": "refund", "approved": False, "result": ""}, config
+        )
+        assert first["__interrupt__"][0].value["draft"] == "draft for refund"
+
+    parent = ours.get_state(config, subgraphs=True)
+    ref_parent = ref.get_state(config, subgraphs=True)
+    assert parent.values == ref_parent.values
+    assert parent.next == ref_parent.next == ("review",)
+    child = parent.tasks[0].state
+    ref_child = ref_parent.tasks[0].state
+    assert child.values == ref_child.values
+    assert child.values["result"] == "draft for refund"
+    assert child.next == ref_child.next == ("ask_human",)
+
+    for app in (ours, ref):
+        result = app.invoke(Command(resume="yes"), config)
+        assert result["approved"] is True
+        assert result["result"] == "draft for refund (sent)"
+        assert app.get_state(config).next == ()
+
+    # Each run has its own namespace. Omit the checkpoint ID to get the whole history.
+    def child_config(state: StateSnapshot) -> dict:
+        ns = state.config["configurable"]["checkpoint_ns"]
+        assert ns
+        return {"configurable": {**config["configurable"], "checkpoint_ns": ns}}
+
+    assert _history(ours, config) == _history(ref, config)
+    history = _history(ours, child_config(child))
+    assert history == _history(ref, child_config(ref_child))
+    assert history[0][0]["result"] == "draft for refund (sent)"
+
+
+def test_delete_thread_clears_subgraph_checkpoints(saver: BaseCheckpointSaver) -> None:
+    app = _nested_approval_graph(saver)
+    for thread in ("keep", "drop"):
+        app.invoke(
+            {"request": thread, "approved": False, "result": ""}, _config(thread)
+        )
+    app.invoke(Command(resume="yes"), _config("drop"))
+
+    saved = [t.config for t in saver.list(_config("drop"))]
+    namespaces = {c["configurable"]["checkpoint_ns"] for c in saved}
+    assert "" in namespaces and len(namespaces) > 1
+
+    saver.delete_thread("drop")
+    assert list(saver.list(_config("drop"))) == []
+    # A cleared namespace index alone would also make list() empty.
+    for config in saved:
+        assert saver.get_tuple(config) is None
+
+    result = app.invoke(Command(resume="no"), _config("keep"))
+    assert result["result"] == "draft for keep (rejected)"
 
 
 def test_metadata_is_kept_and_filterable(saver: BaseCheckpointSaver) -> None:
