@@ -231,15 +231,24 @@ def test_delete_thread_clears_subgraph_checkpoints(saver: BaseCheckpointSaver) -
         )
     app.invoke(Command(resume="yes"), _config("drop"))
 
-    saved = [t.config for t in saver.list(_config("drop"))]
-    namespaces = {c["configurable"]["checkpoint_ns"] for c in saved}
+    saved = list(saver.list(_config("drop")))
+    with_writes = [t for t in saved if t.pending_writes]
+    namespaces = {t.config["configurable"]["checkpoint_ns"] for t in with_writes}
     assert "" in namespaces and len(namespaces) > 1
 
     saver.delete_thread("drop")
     assert list(saver.list(_config("drop"))) == []
     # A cleared namespace index alone would also make list() empty.
-    for config in saved:
-        assert saver.get_tuple(config) is None
+    for t in saved:
+        assert saver.get_tuple(t.config) is None
+
+    # Reuse the same checkpoint IDs without put_writes. Orphaned writes would reappear.
+    for t in with_writes:
+        ns = t.config["configurable"]["checkpoint_ns"]
+        config = {"configurable": {"thread_id": "drop", "checkpoint_ns": ns}}
+        saver.put(config, t.checkpoint, t.metadata, t.checkpoint["channel_versions"])
+        restored = saver.get_tuple(t.config)
+        assert restored is not None and restored.pending_writes == []
 
     result = app.invoke(Command(resume="no"), _config("keep"))
     assert result["result"] == "draft for keep (rejected)"
