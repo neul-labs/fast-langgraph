@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@cached` no longer stores the result of a call that changes its arguments, which could return a stale result later ([#118](https://github.com/neul-labs/fast-langgraph/pull/118)).
 
 ### Changed
+- Test `RustCheckpointSaver` against `InMemorySaver` for subgraph state, history, interrupt and resume, and verify thread deletion across namespaces ([#111](https://github.com/neul-labs/fast-langgraph/issues/111)).
 - CI also tests against the latest LangGraph 1.3.x, alongside the version locked in `uv.lock` ([#63](https://github.com/neul-labs/fast-langgraph/pull/63)).
 - CI audits Python and Rust dependencies for advisories and licences ([#42](https://github.com/neul-labs/fast-langgraph/pull/42)).
 - `langgraph-checkpoint` updated from 2.1.2 to 4.1.1 ([#11](https://github.com/neul-labs/fast-langgraph/pull/11)).
