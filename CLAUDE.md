@@ -32,7 +32,7 @@ The repository contains the Rust extension in `src/` and its Python integration 
 - `fast_langgraph/checkpoint_wrapper.py`: checkpoint integration.
 - `fast_langgraph/profiler.py`: profiling utilities.
 
-The pure Rust core modules are under `src/core/`. Do not refer contributors to a local `~/rust-pregel` checkout.
+The pure Rust core modules are maintained in this repository under `src/core/`.
 
 ## Development setup
 
