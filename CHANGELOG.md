@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@cached` works on methods; the instance is part of the cache key. A cached callable stored as a class attribute is now bound to the instance too, like a plain function; use `staticmethod` to avoid that ([#118](https://github.com/neul-labs/fast-langgraph/pull/118)).
 - `@cached` no longer stores the result of a call that changes its arguments, which could return a stale result later ([#118](https://github.com/neul-labs/fast-langgraph/pull/118)).
 
+### Added
+- Tests for LangGraph's Functional API (`@entrypoint`, `@task`) with `RustCheckpointSaver`, with and without the shim ([#125](https://github.com/neul-labs/fast-langgraph/issues/125)).
+
 ### Changed
 - CI also tests against the latest LangGraph 1.3.x, alongside the version locked in `uv.lock` ([#63](https://github.com/neul-labs/fast-langgraph/pull/63)).
 - CI audits Python and Rust dependencies for advisories and licences ([#42](https://github.com/neul-labs/fast-langgraph/pull/42)).
