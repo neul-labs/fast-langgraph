@@ -438,3 +438,71 @@ def test_decorator_repr():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class _Multiplier:
+    """Module-level, because the instance is pickled into the cache key."""
+
+    def __init__(self, factor):
+        self.factor = factor
+
+    @cached
+    def times(self, x):
+        """Multiply x."""
+        return self.factor * x
+
+
+def test_cached_method():
+    """Methods are bound, and the instance is part of the cache key."""
+    _Multiplier.times.cache_clear()
+    double, triple = _Multiplier(2), _Multiplier(3)
+
+    assert double.times(5) == 10
+    assert double.times(5) == 10
+    assert triple.times(5) == 15
+
+    stats = double.times.cache_stats()
+    assert (stats["hits"], stats["misses"], stats["size"]) == (1, 2, 2)
+
+
+def test_cached_method_sees_changed_state():
+    _Multiplier.times.cache_clear()
+    multiplier = _Multiplier(2)
+    assert multiplier.times(5) == 10
+
+    multiplier.factor = 4
+    assert multiplier.times(5) == 20
+
+
+def test_cached_method_accessed_on_the_class():
+    assert _Multiplier.times.__doc__ == "Multiply x."
+    assert _Multiplier.times(_Multiplier(2), 6) == 12
+
+
+class _Counter:
+    def __init__(self):
+        self.n = 0
+
+    @cached
+    def bump(self, step):
+        self.n += step
+        return self.n
+
+
+def test_method_that_changes_its_instance_is_not_cached():
+    """A cached result would skip the change and go stale."""
+    _Counter.bump.cache_clear()
+    first, second = _Counter(), _Counter()
+    assert [first.bump(1), first.bump(1), first.bump(1)] == [1, 2, 3]
+    assert [second.bump(1), second.n] == [1, 1]
+
+
+def test_function_that_changes_an_argument_is_not_cached():
+    @cached
+    def append(items):
+        items.append(len(items))
+        return len(items)
+
+    items = []
+    assert [append(items), append(items)] == [1, 2]
+    assert append([]) == 1

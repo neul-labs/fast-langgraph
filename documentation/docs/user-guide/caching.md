@@ -66,6 +66,29 @@ search("hello", limit=20) # key: ("hello", 20)
 search("world")           # key: ("world", 10)
 ```
 
+### Caching Methods
+
+`@cached` also works on methods. The instance is part of the cache key, so it must be
+picklable, and two instances only share a result if their state is the same:
+
+```python
+class Search:
+    def __init__(self, index):
+        self.index = index
+
+    @cached
+    def lookup(self, query):
+        return run_search(self.index, query)
+```
+
+All instances share one cache, so `cache_clear()` clears it for the whole class.
+
+The result of a call that changes the instance, or any other argument, is not cached.
+
+The whole instance is pickled on every call, also on a hit. If it holds a lot of data,
+such as a large index, that can take longer than the call itself. In that case, cache a
+function that takes only the values it needs.
+
 ### Caching with Complex Arguments
 
 For complex objects, convert to hashable types:
