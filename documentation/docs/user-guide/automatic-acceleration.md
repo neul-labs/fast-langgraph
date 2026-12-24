@@ -53,6 +53,38 @@ When you enable the shim, these optimizations are applied automatically:
 
 **Impact:** Noticeable on graphs with many channels or complex state.
 
+## Executor cache lifecycle
+
+The first invocation that enters the patched executor context creates a pool in the current process. Later invocations with the same `max_concurrency` and thread name prefix reuse it, even after the graph call returns. With no limit configured, the cache uses 16 workers. For example, limits of 4 and 8 create two separate pools. The cache registers cleanup with `atexit`; a service can also close its pools explicitly after it has finished serving requests.
+
+### FastAPI lifespan
+
+In this example each worker applies the patch during startup. Import or construct graph components after patching so they see the patched functions.
+
+```python
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fast_langgraph.executor_cache import shutdown_executor_cache
+from fast_langgraph.shim import patch_langgraph
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    patch_langgraph()
+    try:
+        yield
+    finally:
+        shutdown_executor_cache()
+
+
+app = FastAPI(lifespan=lifespan)
+```
+
+### Forked workers
+
+With Gunicorn preload or Celery prefork, keep the parent process free of active executor pools. Apply the patch and start graph work in each worker after the fork. A child inherits the parent's cache entries, but the parent's worker threads do not survive the fork. If an idle pool was initialized during preload, call `clear_executor_cache()` from `fast_langgraph.executor_cache` in the worker's post-fork hook before submitting graph work. The next invocation creates a worker-local pool.
+
 ## Checking Acceleration Status
 
 ### Human-Readable Status
@@ -108,7 +140,7 @@ fast_langgraph.shim.unpatch_langgraph()
 ```
 
 !!! warning "Executor Cache Cannot Be Disabled"
-    Executor caching cannot be fully disabled without restarting the Python process. The cached executors remain in memory.
+    Executor caching cannot be fully disabled without restarting the Python process. Shutting down the cache releases its pools. A later invocation can create them again while the patch is active.
 
 ## When to Use Automatic Acceleration
 
