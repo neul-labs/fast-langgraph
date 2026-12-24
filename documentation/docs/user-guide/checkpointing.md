@@ -2,6 +2,15 @@
 
 Fast-LangGraph provides a high-performance checkpointer for state persistence.
 
+!!! warning "Protect checkpoint databases"
+
+    Checkpoint values may be serialized with Python's `pickle` format. Loading
+    pickle data from an untrusted source can execute arbitrary code. Only open
+    checkpoint databases created and controlled by your application. Do not accept
+    database files from users or other untrusted sources, and do not share them
+    across trust boundaries. Restrict filesystem permissions to the application
+    account.
+
 ## RustSQLiteCheckpointer
 
 A drop-in replacement for LangGraph's SQLite checkpointer with 5-6x better performance.
