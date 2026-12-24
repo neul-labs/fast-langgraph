@@ -164,11 +164,14 @@ class CachedExecutorContext:
         pass
 
 
-def patch_langchain_executor() -> bool:
+def patch_langchain_executor(verbose: bool = False) -> bool:
     """
     Patch LangChain's executor creation to use cached executors.
 
     Executors are created once per max_workers value and reused.
+
+    Args:
+        verbose: If True, print status messages (default: False)
     """
     try:
         from langchain_core.runnables import config as lc_config
@@ -177,7 +180,10 @@ def patch_langchain_executor() -> bool:
         _original_get_executor = getattr(lc_config, "get_executor_for_config", None)
 
         if _original_get_executor is None:
-            print("⚠ Warning: Could not find get_executor_for_config in langchain_core")
+            if verbose:
+                print(
+                    "⚠ Warning: Could not find get_executor_for_config in langchain_core"
+                )
             return False
 
         # Create patched version
@@ -196,14 +202,17 @@ def patch_langchain_executor() -> bool:
         # Apply patch
         lc_config.get_executor_for_config = get_executor_for_config_cached  # type: ignore[assignment]
 
-        print("✓ Patched LangChain executor to use caching")
+        if verbose:
+            print("✓ Patched LangChain executor to use caching")
         return True
 
     except ImportError:
-        print("⚠ Warning: langchain_core not available, executor caching disabled")
+        if verbose:
+            print("⚠ Warning: langchain_core not available, executor caching disabled")
         return False
     except Exception as e:
-        print(f"✗ Error patching executor: {e}")
+        if verbose:
+            print(f"✗ Error patching executor: {e}")
         return False
 
 

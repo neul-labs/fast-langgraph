@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `enable_all_optimizations(verbose=False)` is now silent and patches the LangChain executor once via `shim.patch_langgraph(verbose=verbose)`; `patch_langchain_executor()` now takes `verbose: bool = False` ([#72](https://github.com/neul-labs/fast-langgraph/issues/72)).
 - Wildcard imports work without the Rust extension, and accessing a Rust-only export explains how to install the extension (#116).
 - `RustCheckpointSaver` now follows LangGraph's checkpoint saver contract, so it works with `graph.compile(checkpointer=...)`: `put` accepts `new_versions`, metadata and pending writes are kept, `get` returns the latest checkpoint, and the async methods are implemented. It passes LangGraph's checkpoint conformance suite ([#61](https://github.com/neul-labs/fast-langgraph/pull/61)).
 - `@cached` now caches `None` results ([#24](https://github.com/neul-labs/fast-langgraph/pull/24)).
