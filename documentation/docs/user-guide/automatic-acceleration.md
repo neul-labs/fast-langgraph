@@ -181,3 +181,65 @@ import other_library
 
 - [Manual Acceleration](manual-acceleration.md) - For maximum performance
 - [Profiling](profiling.md) - To measure actual improvements
+
+
+## Executor Cache Lifecycle
+
+Automatic acceleration reuses thread-pool executors between graph invocations. The cache is process-local and keyed by `(max_workers, thread_name_prefix)`. When LangGraph supplies `max_concurrency`, that value is used as the executor's worker limit; when it is omitted, Fast-LangGraph uses a default of 16 workers. Calls using the same key reuse an executor until it is shut down.
+
+### Shutting down executors
+
+The cache registers an `atexit` cleanup as a final safeguard. In long-running services, explicitly shut it down during application shutdown so the service controls when worker threads are joined:
+
+```python
+from fast_langgraph.executor_cache import shutdown_executor_cache
+
+# At process shutdown:
+shutdown_executor_cache()  # wait=True by default
+```
+
+Pass `wait=False` only when the process should not wait for outstanding tasks to finish. After shutdown, a later graph invocation can create a fresh executor.
+
+### FastAPI lifespan
+
+If you enable automatic acceleration in a FastAPI service, pair it with the application's lifespan:
+
+```python
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+import fast_langgraph
+from fast_langgraph.executor_cache import shutdown_executor_cache
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Apply patches during worker startup, before importing/using graph code.
+    fast_langgraph.shim.patch_langgraph()
+    try:
+        yield
+    finally:
+        # Wait for cached executor tasks to finish during shutdown.
+        shutdown_executor_cache()
+
+
+app = FastAPI(lifespan=lifespan)
+```
+
+Keep the shutdown call in the `finally` block so it also runs when the application exits after an exception. The call waits for outstanding executor work by default, so account for that during your server's shutdown timeout.
+
+### Process forking (Gunicorn preload and prefork workers)
+
+A thread pool's worker threads do not survive `fork()`. Avoid creating or using cached executors in a parent process that will later fork workers. Prefer applying Fast-LangGraph patches and starting graph work in each worker after it has been forked.
+
+If your server preloads the application in the master process, clear the inherited executor cache in a post-fork hook before the worker handles requests, then ensure the worker has initialized its application:
+
+```python
+# gunicorn.conf.py
+def post_fork(server, worker):
+    from fast_langgraph.executor_cache import clear_executor_cache
+
+    clear_executor_cache()
+```
+
+The hook should run while the worker is still starting and before it accepts work; do not fork while another thread may be using the executor cache. `clear_executor_cache()` shuts down cached executors without waiting and empties the cache. It does not undo the LangGraph monkey patch. For the simplest lifecycle, avoid preloading code that creates or uses executors and initialize acceleration in each worker instead.
