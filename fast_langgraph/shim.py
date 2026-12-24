@@ -75,7 +75,7 @@ def patch_langgraph(verbose: bool = True) -> bool:
         try:
             from .executor_cache import patch_langchain_executor
 
-            if patch_langchain_executor():
+            if patch_langchain_executor(verbose=verbose):
                 _executor_cache_patched = True
                 patches_applied.append("executor_cache")
         except ImportError:
