@@ -401,6 +401,27 @@ print(f"Duration: {report['average_duration_ms']}ms")
 
 ---
 
+
+### Executor cache lifecycle
+
+The executor cache helpers live in `fast_langgraph.executor_cache` (they are not top-level package exports).
+
+```python
+from fast_langgraph.executor_cache import (
+    clear_executor_cache,
+    shutdown_executor_cache,
+)
+```
+
+| Function | Description |
+|----------|-------------|
+| `shutdown_executor_cache(wait=True)` | Shut down all cached executors. With the default `wait=True`, wait for submitted work to complete before returning. |
+| `clear_executor_cache()` | Shut down cached executors without waiting and empty the cache; mainly useful for tests and post-fork worker initialization. |
+
+The cache is process-local, keyed by `(max_workers, thread_name_prefix)`, and uses 16 workers when `max_workers` is omitted. LangGraph's `max_concurrency` config value supplies `max_workers` when present. The cache also registers an `atexit` cleanup; applications can call `shutdown_executor_cache()` from their own shutdown lifecycle for deterministic cleanup.
+
+Do not create or use cached executors in a process before it forks workers. Thread-pool threads are not inherited by child processes. For preloaded prefork servers, clear the cache in a post-fork hook before the worker accepts requests, while ensuring the parent was not forking concurrently with cache use.
+
 ## Environment Variables
 
 | Variable | Values | Default | Description |
