@@ -61,25 +61,27 @@ if _rust_available:
     LastValueChannel = LastValue
 else:
     # Fallback stubs if Rust extension is not available
+    _RUST_EXTENSION_ERROR = "Rust extension not available; reinstall fast-langgraph or run `uv run maturin develop`"
+
     class BaseChannel:  # type: ignore[no-redef]
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            raise ImportError("Rust extension not available")
+            raise ImportError(_RUST_EXTENSION_ERROR)
 
     class LastValue:  # type: ignore[no-redef]
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            raise ImportError("Rust extension not available")
+            raise ImportError(_RUST_EXTENSION_ERROR)
 
     class Checkpoint:  # type: ignore[no-redef]
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            raise ImportError("Rust extension not available")
+            raise ImportError(_RUST_EXTENSION_ERROR)
 
     class Pregel:  # type: ignore[no-redef]
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            raise ImportError("Rust extension not available")
+            raise ImportError(_RUST_EXTENSION_ERROR)
 
     class GraphExecutor:  # type: ignore[no-redef]
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            raise ImportError("Rust extension not available")
+            raise ImportError(_RUST_EXTENSION_ERROR)
 
     PregelExecutor = GraphExecutor
     LastValueChannel = LastValue
@@ -164,6 +166,24 @@ __all__ = [
 def is_rust_available() -> bool:
     """Check if the Rust extension is available."""
     return _rust_available
+
+
+_UNAVAILABLE_RUST_EXPORTS = (
+    frozenset(name for name in __all__ if name not in globals())
+    if not _rust_available
+    else frozenset()
+)
+
+
+def __getattr__(name: str) -> Any:
+    """Explain when a Rust-only export is requested without the extension."""
+    if name in _UNAVAILABLE_RUST_EXPORTS:
+        raise ImportError(_RUST_EXTENSION_ERROR)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+if not _rust_available:
+    __all__ = [name for name in __all__ if name not in _UNAVAILABLE_RUST_EXPORTS]
 
 
 # Auto-patch if environment variable is set (support both old and new env var names)
