@@ -10,6 +10,14 @@ Fast-LangGraph provides multiple caching options for different use cases.
 | `RustLLMCache` | LLM response caching | Manual control, stats |
 | `RustTTLCache` | Time-based caching | Auto-expiration |
 
+!!! warning "Treat persisted cache data as trusted input"
+
+    Some cache implementations serialize Python arguments and results with `pickle`.
+    Python's pickle format can execute code while loading data. Only read cache data
+    that your own application created and protected. Do not accept cache files from
+    users or other untrusted sources, and do not share cache files across different
+    trust boundaries. Restrict filesystem permissions to the application account.
+
 ## The @cached Decorator
 
 The simplest way to add caching to any function.
