@@ -11,7 +11,8 @@ from langchain_core.callbacks import BaseCallbackHandler
 from .profiler import GraphProfiler
 
 
-class ProfilerCallbackHandler(BaseCallbackHandler):
+# CI checks without site packages, so the optional LangChain base is Any.
+class ProfilerCallbackHandler(BaseCallbackHandler):  # type: ignore[misc]
     """Time graph roots and node tasks without counting nested runnables."""
 
     run_inline = True

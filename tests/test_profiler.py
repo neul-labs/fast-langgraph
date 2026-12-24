@@ -405,10 +405,6 @@ def test_empty_node_profiler_print(capsys):
     assert "No profiling data" in captured.out
 
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
-
-
 def _linear_graph(**nodes):
     from langgraph.graph import START, StateGraph
 
@@ -434,7 +430,11 @@ def test_callback_linear(asynchronous):
         graph.invoke({}, config)
     assert profiler.get_summary()["total_runs"] == 1
     stats = profiler.node_profiler.get_stats()
-    assert {k: v["count"] for k, v in stats.items()} == {"first": 1, "second": 1, "third": 1}
+    assert {k: v["count"] for k, v in stats.items()} == {
+        "first": 1,
+        "second": 1,
+        "third": 1,
+    }
 
 
 def test_callback_parallel():
@@ -478,7 +478,9 @@ def test_callback_failure():
 
     profiler = GraphProfiler()
     with pytest.raises(ValueError) as caught:
-        _linear_graph(error=fail).invoke({}, {"callbacks": [profiler.callback_handler()]})
+        _linear_graph(error=fail).invoke(
+            {}, {"callbacks": [profiler.callback_handler()]}
+        )
     assert caught.value is failure
     stats = profiler.node_profiler.get_stats()["error"]
     assert stats["errors"] == stats["count"] == 1
@@ -490,3 +492,7 @@ def test_callback_subgraph():
     graph = _linear_graph(parent=_linear_graph(child=lambda state: state))
     graph.invoke({}, {"callbacks": [profiler.callback_handler()]})
     assert set(profiler.node_profiler.get_stats()) == {"parent", "parent:child"}
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

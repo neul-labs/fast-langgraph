@@ -126,12 +126,14 @@ class GraphProfiler:
     def _record_run(self, start: float) -> None:
         end = time.perf_counter()
         with self._run_lock:
-            self.graph_runs.append({
-                "start_time": start,
-                "end_time": end,
-                "total_time": end - start,
-                "nodes_executed": [],
-            })
+            self.graph_runs.append(
+                {
+                    "start_time": start,
+                    "end_time": end,
+                    "total_time": end - start,
+                    "nodes_executed": [],
+                }
+            )
 
     def callback_handler(self) -> "ProfilerCallbackHandler":
         """Return a callback for graph.invoke or graph.ainvoke."""
