@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Documented that pickle-backed cache and checkpoint data must only be loaded from trusted sources.
+
 ### Fixed
 - Wildcard imports work without the Rust extension, and accessing a Rust-only export explains how to install the extension (#116).
 - `RustCheckpointSaver` now follows LangGraph's checkpoint saver contract, so it works with `graph.compile(checkpointer=...)`: `put` accepts `new_versions`, metadata and pending writes are kept, `get` returns the latest checkpoint, and the async methods are implemented. It passes LangGraph's checkpoint conformance suite ([#61](https://github.com/neul-labs/fast-langgraph/pull/61)).
