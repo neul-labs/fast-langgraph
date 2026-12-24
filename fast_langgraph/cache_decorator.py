@@ -2,6 +2,7 @@
 Python wrapper for the Rust cached decorator to provide Pythonic interface.
 """
 
+import pickle
 from functools import update_wrapper
 from types import MethodType
 from typing import Any, Callable, Optional, TypeVar
@@ -42,8 +43,13 @@ class _CachedWrapper:
 
         # Record the miss: contains() does not update the statistics.
         self._cache.get(args, cache_kwargs)
+        before = pickle.dumps((args, kwargs))
         result = self.__wrapped__(*args, **kwargs)
-        self._cache.put(args, result, cache_kwargs)
+        # put() computes the key again. If the call changed an argument, such as the
+        # instance of a method, that would be the key of a different call, and a later
+        # hit would skip the change. Such results are not cached.
+        if pickle.dumps((args, kwargs)) == before:
+            self._cache.put(args, result, cache_kwargs)
         return result
 
     def cache_stats(self) -> Any:

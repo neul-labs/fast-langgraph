@@ -83,6 +83,12 @@ class Search:
 
 All instances share one cache, so `cache_clear()` clears it for the whole class.
 
+The result of a call that changes the instance, or any other argument, is not cached.
+
+The whole instance is pickled on every call, also on a hit. If it holds a lot of data,
+such as a large index, that can take longer than the call itself. In that case, cache a
+function that takes only the values it needs.
+
 ### Caching with Complex Arguments
 
 For complex objects, convert to hashable types:

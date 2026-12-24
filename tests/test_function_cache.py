@@ -477,3 +477,32 @@ def test_cached_method_sees_changed_state():
 def test_cached_method_accessed_on_the_class():
     assert _Multiplier.times.__doc__ == "Multiply x."
     assert _Multiplier.times(_Multiplier(2), 6) == 12
+
+
+class _Counter:
+    def __init__(self):
+        self.n = 0
+
+    @cached
+    def bump(self, step):
+        self.n += step
+        return self.n
+
+
+def test_method_that_changes_its_instance_is_not_cached():
+    """A cached result would skip the change and go stale."""
+    _Counter.bump.cache_clear()
+    first, second = _Counter(), _Counter()
+    assert [first.bump(1), first.bump(1), first.bump(1)] == [1, 2, 3]
+    assert [second.bump(1), second.n] == [1, 1]
+
+
+def test_function_that_changes_an_argument_is_not_cached():
+    @cached
+    def append(items):
+        items.append(len(items))
+        return len(items)
+
+    items = []
+    assert [append(items), append(items)] == [1, 2]
+    assert append([]) == 1
