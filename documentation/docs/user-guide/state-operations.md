@@ -132,6 +132,61 @@ print(result)
 | list | list | Override (replace) |
 | any | any | Override (replace) |
 
+## merge_many_dicts
+
+Merge a list of dictionaries left to right; later dictionaries override
+earlier ones. Equivalent to folding `merge_dicts` over the list.
+
+```python
+from fast_langgraph import merge_many_dicts
+
+result = merge_many_dicts([{"a": 1, "b": 1}, {"b": 2}, {"c": 3}])
+# {'a': 1, 'b': 2, 'c': 3}
+
+merge_many_dicts([])
+# {}
+```
+
+Every item must be a dictionary; anything else raises `TypeError`
+("All items must be dictionaries").
+
+## states_equal
+
+Check whether two state dictionaries hold the same keys with equal values,
+for example to skip work when a node returns an unchanged state.
+
+```python
+from fast_langgraph import states_equal
+
+states_equal({"count": 1}, {"count": 1})
+# True
+
+states_equal({"count": 1}, {"count": 2})
+# False
+```
+
+Values are compared with `==`, so nested dictionaries and lists compare by
+content. Dictionaries with different lengths or different keys are never
+equal.
+
+## get_state_diff
+
+Return only the new and changed keys between two states, for example to
+checkpoint just what a node changed.
+
+```python
+from fast_langgraph import get_state_diff
+
+diff = get_state_diff(
+    {"count": 1, "name": "a"},
+    {"count": 2, "name": "a", "extra": True},
+)
+# {'count': 2, 'extra': True}
+```
+
+Removed keys are not reported: a key present in the old state but missing
+from the new one does not appear in the diff. Identical states give `{}`.
+
 ## Common Patterns
 
 ### Building Agent State
@@ -229,6 +284,9 @@ def process_batch(state, items):
 | `langgraph_state_update` | LangGraph node updates with append patterns |
 | `merge_dicts` | Simple key-value merging |
 | `deep_merge_dicts` | Nested configuration merging |
+| `merge_many_dicts` | Merging more than two dictionaries in order |
+| `states_equal` | Checking whether a state changed at all |
+| `get_state_diff` | Saving or logging only the keys that changed |
 | `{**a, **b}` | One-off simple merges |
 
 ## Performance Considerations
