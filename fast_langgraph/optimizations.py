@@ -42,18 +42,7 @@ def enable_all_optimizations(verbose: bool = True) -> Dict[str, Any]:
         "total_enabled": 0,
     }
 
-    # 1. Enable thread pool caching
-    try:
-        from .executor_cache import patch_langchain_executor
-
-        if patch_langchain_executor():
-            results["executor_cache"] = True
-            results["total_enabled"] += 1
-    except Exception as e:
-        if verbose:
-            print(f"⚠ Warning: Could not enable executor caching: {e}")
-
-    # 2. Enable Rust checkpoint (via shim system)
+    # 1. Check Rust checkpoint availability
     try:
         from . import RustCheckpointer as _RustCheckpointer  # noqa: F401
 
@@ -69,16 +58,21 @@ def enable_all_optimizations(verbose: bool = True) -> Dict[str, Any]:
                 "⚠ Warning: RustCheckpointer not available (Rust extension not built)"
             )
 
-    # 3. Enable accelerated algorithm functions
+    # 2. Enable automatic patches (executor caching + accelerated algorithms) via shim
     try:
         from . import shim
 
-        if shim.patch_langgraph():
+        shim.patch_langgraph(verbose=verbose)
+        automatic_status = shim.get_patch_status()["automatic"]
+        if automatic_status.get("executor_cache"):
+            results["executor_cache"] = True
+            results["total_enabled"] += 1
+        if automatic_status.get("apply_writes"):
             results["accelerated_algo"] = True
             results["total_enabled"] += 1
     except Exception as e:
         if verbose:
-            print(f"⚠ Warning: Could not enable accelerated algorithms: {e}")
+            print(f"⚠ Warning: Could not enable automatic patches: {e}")
 
     if verbose and results["total_enabled"] > 0:
         print(f"\n✓ Fast LangGraph: {results['total_enabled']} optimizations enabled")
