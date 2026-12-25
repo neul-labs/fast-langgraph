@@ -179,8 +179,13 @@ def _patch_function(
         accelerator_factory: Function that takes the original function and returns accelerated version
 
     Returns:
-        bool: True if patching was successful, False otherwise.
+        bool: True if patching was successful or the function was already
+        patched, False otherwise.
     """
+    # Patching again would wrap the wrapper and record it as the original.
+    if is_func_patched(module_name, func_name):
+        return True
+
     try:
         # Import the module
         try:
