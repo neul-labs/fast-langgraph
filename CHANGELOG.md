@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- Updated `CLAUDE.md` to describe the in-repository Rust/Python layout and remove developer-specific paths and unsupported performance figures.
 ### Security
 - Documented that pickle-backed cache and checkpoint data must only be loaded from trusted sources.
 

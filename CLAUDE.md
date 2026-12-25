@@ -1,162 +1,141 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code when working in this repository.
 
-## Project Overview
+## Project overview
 
-Fast LangGraph is a high-performance Rust implementation of core LangGraph components that provides 10-100x performance improvements for graph execution, state management, and checkpointing operations. The project offers two acceleration modes:
+Fast LangGraph is a Rust/Python implementation of selected LangGraph components. It provides an automatic acceleration shim and explicit APIs for using Rust-backed functionality.
 
-1. **Automatic Acceleration (Shim)**: Transparent patching requiring no code changes
-2. **Manual Acceleration**: Direct usage of Rust components for maximum performance
-
-**Note**: Direct class patching for CompiledStateGraph is disabled due to PyO3 isinstance() check incompatibility. However, function-level patching (executor caching, apply_writes) works transparently.
+The repository contains the Rust extension in `src/` and its Python integration package in `fast_langgraph/`. The implementation is maintained in this repository; there is no required checkout at a developer-specific local path.
 
 ## Architecture
 
-The codebase is organized into several key modules:
+### Rust implementation
 
-### Core Rust Implementation
-- **`src/lib.rs`**: Main library entry point that re-exports core types
-- **`src/hybrid.rs`**: Hybrid acceleration components (ChannelManager, TaskScheduler, PregelAccelerator)
-- **`src/pregel_*.rs`**: Pregel execution components (loop, node, algo)
-- **`src/channel_manager.rs`**: Channel state management
-- **`src/executor.rs`**: Task execution engine
-- **`src/graph.rs`**: Graph structure and validation
-- **`src/checkpoint.rs`**: Checkpoint system for persisting state
-- **`src/python.rs`**: Python bindings using PyO3
+- `src/lib.rs`: extension entry point and module exports.
+- `src/python.rs`: PyO3 bindings exposed to Python.
+- `src/core/`: core graph building blocks, including channels, edges, executor, nodes and state.
+- `src/pregel.rs`, `src/pregel_loop.rs`, `src/pregel_node.rs` and `src/pregel_algo.rs`: Pregel execution components.
+- `src/channel_manager.rs`, `src/channels.rs` and `src/fast_channels.rs`: channel implementations and management.
+- `src/checkpoint.rs`, `src/checkpoint_sqlite.rs` and `src/rust_checkpoint.rs`: checkpointing implementations.
+- `src/executor.rs`, `src/function_cache.rs` and `src/llm_cache.rs`: execution and caching components.
+- `src/graph.rs`, `src/hybrid.rs`, `src/state_merge.rs`, `src/send.rs` and `src/stream_output.rs`: graph, hybrid integration, state updates, send operations and stream output.
 
-### Python Integration Layer
-- **`fast_langgraph/__init__.py`**: Package exports and imports
-- **`fast_langgraph/shim.py`**: Automatic acceleration via transparent patching
-- **`fast_langgraph/accelerator.py`**: Python wrappers for Rust acceleration
-- **`fast_langgraph/executor_cache.py`**: Thread pool caching (2.3x speedup)
-- **`fast_langgraph/algo_shims.py`**: Accelerated algorithm functions
-- **`fast_langgraph/optimizations.py`**: Unified optimization entry point
+### Python integration
 
-### Core Architecture (rust-pregel)
-The pure Rust Pregel engine has been extracted to `~/rust-pregel` with:
-- **Graph computation model**: Superstep-based execution with triggers
-- **Channel system**: LastValue and Topic channels with versioning
-- **Checkpoint support**: Full state serialization/deserialization
-- **Graph validation**: Comprehensive structure validation
+- `fast_langgraph/__init__.py`: package exports.
+- `fast_langgraph/shim.py`: automatic integration with LangGraph.
+- `fast_langgraph/accelerator.py`: Python-facing acceleration helpers.
+- `fast_langgraph/optimizations.py`: optimization entry points.
+- `fast_langgraph/executor_cache.py` and `fast_langgraph/cache_decorator.py`: caching helpers.
+- `fast_langgraph/algo_shims.py`: algorithm integration shims.
+- `fast_langgraph/checkpoint_wrapper.py`: checkpoint integration.
+- `fast_langgraph/profiler.py`: profiling utilities.
 
-The project uses a hybrid Rust/Python architecture where performance-critical components are implemented in Rust and exposed to Python through PyO3 bindings.
+The pure Rust core modules are maintained in this repository under `src/core/`.
 
-## Development Commands
+## Development setup
 
-### Building the Project
+Install the project dependencies:
+
 ```bash
-# Build Rust components
-cargo build
-
-# Build Python extension for development
-uv run maturin develop
-
-# Build release version
-cargo build --release
-```
-
-### Testing
-```bash
-# Run Rust tests
-cargo test
-
-# Run Rust tests without Python features
-cargo test --no-default-features
-
-# Run Python tests
-uv run pytest tests/
-
-# Run with coverage
-uv run pytest --cov=fast_langgraph tests/
-
-# Run LangGraph compatibility tests
-uv run python scripts/test_compatibility.py --keep
-
-# Run integration tests only
-uv run pytest -m integration
-
-# Skip slow tests
-uv run pytest -m "not slow"
-
-# Run benchmarks
-cargo bench
-```
-
-### Linting and Formatting
-```bash
-# Rust formatting and linting
-cargo fmt
-cargo clippy -- -D warnings
-
-# Python formatting and linting
-uv run black fast_langgraph/ tests/ examples/
-uv run ruff check fast_langgraph/ tests/ examples/
-uv run mypy fast_langgraph/
-
-# Run all formatting and linting
-uv run black . && uv run ruff check . && uv run mypy fast_langgraph/
-```
-
-### Development Setup
-```bash
-# Install dependencies (creates virtual environment automatically)
 uv sync --all-extras
-
-# Build the Rust extension
-uv run maturin develop
-
-# Verify setup
-uv run python examples/simple_test.py
 ```
 
-## Acceleration Modes
+Build and install the Python extension into the active environment:
 
-### Automatic Acceleration (Shim)
+```bash
+uv run maturin develop
+```
 
-Enable with environment variable or explicit call:
+Build the Rust crate:
+
+```bash
+cargo build
+```
+
+## Tests
+
+Run the Rust test suite:
+
+```bash
+cargo test
+```
+
+Run Rust tests without the default features:
+
+```bash
+cargo test --no-default-features
+```
+
+Run the Python tests:
+
+```bash
+uv run pytest tests/
+```
+
+Run the integration-marked tests:
+
+```bash
+uv run pytest -m integration
+```
+
+Run the compatibility script:
+
+```bash
+uv run python scripts/test_compatibility.py --keep
+```
+
+Some tests require a built extension, optional dependencies, or external services. Check the relevant test markers and fixtures before interpreting a failure as a regression.
+
+## Formatting and linting
+
+Format Rust code:
+
+```bash
+cargo fmt --check
+```
+
+Run Rust lint checks:
+
+```bash
+cargo clippy -- -D warnings
+```
+
+Run Python lint checks:
+
+```bash
+uv run ruff check fast_langgraph/ tests/ examples/
+```
+
+## Acceleration modes
+
+### Automatic acceleration
+
+The shim can be enabled with the environment variable:
+
 ```bash
 export FAST_LANGGRAPH_AUTO_PATCH=1
 ```
+
+Or invoked explicitly:
+
 ```python
 import fast_langgraph
+
 fast_langgraph.shim.patch_langgraph()
 ```
 
-**What gets patched automatically:**
-| Component | Speedup | Technical Detail |
-|-----------|---------|------------------|
-| Executor caching | 2.3x | Patches `langchain_core.runnables.config.get_executor_for_config` |
-| apply_writes | 1.2x | Patches `langgraph.pregel._algo.apply_writes` |
+The shim applies supported function-level integrations. Direct class patching for `CompiledStateGraph` is disabled because of PyO3 and Python type-checking compatibility constraints. Consult the implementation and current tests before changing patch behavior.
 
-### Manual Acceleration (Explicit Usage)
+### Explicit APIs
 
-For maximum performance, use Rust components directly:
-```python
-from fast_langgraph import (
-    RustSQLiteCheckpointer,  # 5-6x faster checkpointing
-    cached,                   # LLM response caching
-    langgraph_state_update,   # Fast state merging
-)
-```
+The package also exposes Rust-backed helpers and caching/checkpointing APIs for direct use. Check `fast_langgraph/__init__.py` and the relevant module documentation for the current public names and supported behavior.
 
-### Why Class Patching is Disabled
-- PyO3 classes don't support proper Python inheritance needed for CompiledStateGraph
-- isinstance() checks fail when modules cache imports before patching
-- Function-level patching works fine and provides transparent acceleration
+## Performance claims
 
-## Performance Considerations
+Do not add fixed speedup, latency, or memory-reduction figures to documentation unless they are supported by reproducible benchmark results for the stated workload and environment. Performance varies with graph shape, dependencies, hardware and configuration. Use the benchmark scripts and report the exact setup when discussing measurements.
 
-This is a performance-focused project with specific benchmarking requirements:
-- Channels operations achieve 70-80x performance improvements
-- Checkpoint operations are 5-6x faster
-- Memory usage is reduced by 50-80%
-- Always run benchmarks when making performance-critical changes
+## Testing strategy
 
-## Testing Strategy
-
-The project uses a dual testing approach:
-- **Rust tests**: Unit tests for core functionality using `cargo test`
-- **Python integration tests**: End-to-end testing of Python bindings
-- **Performance tests**: Benchmarks comparing Rust vs Python implementations
-- **Regression tests**: Ensure compatibility with existing LangGraph APIs
+The repository uses Rust unit tests, Python package and integration tests, compatibility tests and benchmark scripts. For a change, run the narrowest relevant tests first, then the broader suite when practical. Report commands that were actually run and their outcomes; do not imply that unrun checks passed.
