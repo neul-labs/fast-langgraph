@@ -316,6 +316,17 @@ def unpatch_langgraph() -> None: ...
 
 ---
 
+### Executor cache cleanup
+
+Import these helpers from `fast_langgraph.executor_cache`.
+
+- `shutdown_executor_cache(wait=True)` shuts down every cached pool and clears the cache. By default it waits for submitted tasks to finish. Use this during application shutdown.
+- `clear_executor_cache()` clears the same cache using `wait=False`. It returns without waiting for submitted work and does not cancel pending tasks.
+
+A later invocation can create a fresh pool. See the [executor cache lifecycle](../user-guide/automatic-acceleration.md#executor-cache-lifecycle) for a FastAPI lifespan example and prefork deployment guidance.
+
+---
+
 ### print_status
 
 Print human-readable acceleration status.
