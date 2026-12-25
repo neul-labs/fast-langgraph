@@ -29,6 +29,20 @@ This policy covers the source code in this repository. It does not cover:
 - Issues in user infrastructure caused by misconfiguration
 - Vulnerabilities that require physical access to the system
 
+## Safe use of cache and checkpoint data
+
+Some cache and checkpoint paths serialize Python objects with `pickle`. Loading
+pickle data from an untrusted source can execute arbitrary code. Treat cache and
+checkpoint files as trusted application data:
+
+- Only open files created and controlled by your own application.
+- Do not accept cache or checkpoint files supplied by users or other untrusted parties.
+- Do not share these files across different trust boundaries.
+- Restrict filesystem permissions so only the application account and trusted operators can read or replace them.
+
+This warning applies to persisted data as well as files copied from backups or other
+systems. A file's location or extension does not make its contents safe.
+
 ## Supported versions
 
 This project is under active development. Security fixes are typically applied to the `main` branch and the most recent tagged release. Older versions may not receive backports unless specifically requested.
