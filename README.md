@@ -157,10 +157,15 @@ from fast_langgraph.profiler import GraphProfiler
 
 profiler = GraphProfiler()
 
-with profiler.profile_run():
-    result = graph.invoke(input_data)
-
+result = graph.invoke(input_data, config={"callbacks": [profiler.callback_handler()]})
 profiler.print_report()
+```
+
+For code outside the graph, time a block directly:
+
+```python
+with profiler.node_profiler.profile_node("prepare"):
+    input_data = prepare_inputs()
 ```
 
 ## Performance
