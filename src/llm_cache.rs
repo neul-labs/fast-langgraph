@@ -174,18 +174,7 @@ impl RustSQLiteLLMCache {
         let conn = Connection::open(&self.db_path)
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
 
-        // Check for max age
-        let cutoff_time = if let Some(max_age) = self.max_age_seconds {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_err(|_| {
-                    pyo3::exceptions::PyRuntimeError::new_err("System time is before Unix epoch")
-                })?
-                .as_secs() as i64;
-            Some(now - max_age)
-        } else {
-            None
-        };
+        let cutoff_time = self.cutoff_time()?;
 
         let result: SqliteResult<(Vec<u8>, i64)> = if let Some(cutoff) = cutoff_time {
             conn.query_row(
@@ -339,13 +328,20 @@ impl RustSQLiteLLMCache {
         let conn = Connection::open(&self.db_path)
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
 
-        let count: usize = conn
-            .query_row(
+        let count: usize = if let Some(cutoff) = self.cutoff_time()? {
+            conn.query_row(
+                "SELECT COUNT(*) FROM llm_cache WHERE hash = ?1 AND timestamp >= ?2",
+                params![hash.to_string(), cutoff],
+                |row| row.get(0),
+            )
+        } else {
+            conn.query_row(
                 "SELECT COUNT(*) FROM llm_cache WHERE hash = ?1",
                 params![hash.to_string()],
                 |row| row.get(0),
             )
-            .unwrap_or(0);
+        }
+        .unwrap_or(0);
 
         Ok(count > 0)
     }
@@ -353,6 +349,24 @@ impl RustSQLiteLLMCache {
 
 #[cfg(feature = "sqlite")]
 impl RustSQLiteLLMCache {
+    /// Earliest timestamp still considered fresh, or None when no max age is set.
+    fn cutoff_time(&self) -> PyResult<Option<i64>> {
+        match self.max_age_seconds {
+            Some(max_age) => {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| {
+                        pyo3::exceptions::PyRuntimeError::new_err(
+                            "System time is before Unix epoch",
+                        )
+                    })?
+                    .as_secs() as i64;
+                Ok(Some(now - max_age))
+            }
+            None => Ok(None),
+        }
+    }
+
     fn init_db(&self) -> PyResult<()> {
         let conn = Connection::open(&self.db_path)
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
