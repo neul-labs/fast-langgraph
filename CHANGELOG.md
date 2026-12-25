@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Documentation
+- Documented `states_equal`, `get_state_diff` and `merge_many_dicts` in the state operations guide and the API reference ([#127](https://github.com/neul-labs/fast-langgraph/issues/127)).
 - Updated `CLAUDE.md` to describe the in-repository Rust/Python layout and remove developer-specific paths and unsupported performance figures.
 ### Security
 - Documented that pickle-backed cache and checkpoint data must only be loaded from trusted sources.
