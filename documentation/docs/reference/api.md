@@ -327,6 +327,13 @@ A later invocation can create a fresh pool. See the [executor cache lifecycle](.
 
 ---
 
+### patch_algo, unpatch_algo
+
+Deprecated. Both do nothing except emit a `DeprecationWarning`, and return `False`.
+Use `patch_langgraph` and `unpatch_langgraph` from the shim instead.
+
+---
+
 ### print_status
 
 Print human-readable acceleration status.
