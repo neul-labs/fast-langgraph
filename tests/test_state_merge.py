@@ -200,6 +200,32 @@ def test_langgraph_state_update_with_append():
     assert result["messages"][1] == {"role": "assistant", "content": "hi"}
 
 
+def test_langgraph_state_update_append_does_not_mutate_input():
+    """Appending must not change the caller's state or its lists (#83)."""
+    messages = [1]
+    state = {"messages": messages, "count": 0}
+    updates = {"messages": [2], "count": 1}
+
+    new = langgraph_state_update(state, updates, append_keys=["messages"])
+
+    assert new["messages"] == [1, 2]
+    assert new["count"] == 1
+    assert state == {"messages": [1], "count": 0}
+    assert messages == [1]
+    assert new["messages"] is not messages
+
+
+def test_langgraph_state_update_append_keeps_earlier_results_unchanged():
+    """A later update must not rewrite the result of an earlier one (#83)."""
+    state = {"messages": ["a"]}
+    first = langgraph_state_update(state, {"messages": ["b"]}, append_keys=["messages"])
+    second = langgraph_state_update(first, {"messages": ["c"]}, append_keys=["messages"])
+
+    assert first["messages"] == ["a", "b"]
+    assert second["messages"] == ["a", "b", "c"]
+    assert state == {"messages": ["a"]}
+
+
 def test_langgraph_state_update_append_creates_list():
     """Test that append mode works even when key doesn't exist."""
     state = {"count": 0}
