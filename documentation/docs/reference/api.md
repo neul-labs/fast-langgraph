@@ -302,6 +302,8 @@ list gives `{}`. A non-dict item raises `TypeError`.
 **Example:**
 
 ```python
+from fast_langgraph import merge_many_dicts
+
 result = merge_many_dicts([{"a": 1, "b": 1}, {"b": 2}, {"c": 3}])
 # {'a': 1, 'b': 2, 'c': 3}
 ```
@@ -322,6 +324,8 @@ compares equal with `==`; `False` for different lengths, keys, or values.
 **Example:**
 
 ```python
+from fast_langgraph import states_equal
+
 states_equal({"count": 1}, {"count": 1})
 # True
 ```
@@ -343,6 +347,8 @@ identical states give `{}`.
 **Example:**
 
 ```python
+from fast_langgraph import get_state_diff
+
 diff = get_state_diff({"count": 1, "name": "a"}, {"count": 2, "name": "a"})
 # {'count': 2}
 ```
