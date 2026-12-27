@@ -178,6 +178,46 @@ This gives you:
 - **5-6x** from RustSQLiteCheckpointer (manual)
 - **10x+** from LLM caching (manual)
 
+## Using fast-langgraph with LangGraph Server
+
+In a LangGraph Server project, the patch must run before LangGraph imports its
+runtime modules. Set `FAST_LANGGRAPH_AUTO_PATCH=1` in the server environment
+and make `import fast_langgraph` the first import of the graph module.
+
+`langgraph.json`:
+
+```json
+{
+  "dependencies": ["."],
+  "graphs": {
+    "agent": "./agent.py:graph"
+  },
+  "env": {
+    "FAST_LANGGRAPH_AUTO_PATCH": "1"
+  }
+}
+```
+
+`agent.py`:
+
+```python
+import fast_langgraph  # noqa: F401  - must be first: patches LangGraph on import
+from fast_langgraph import print_status
+
+from langgraph.graph import StateGraph
+
+print_status()  # appears in the server log at startup
+
+# build and compile your graph as usual
+graph = StateGraph(dict).compile()
+```
+
+Run `langgraph dev` and look for the `print_status()` summary in the server
+log to confirm the patches were applied.
+
+LangGraph Server ships its own checkpointer, so `RustCheckpointSaver` is meant
+for self-hosted runs and scripts, not for a Server deployment.
+
 ## Troubleshooting
 
 ### Patches Not Applied

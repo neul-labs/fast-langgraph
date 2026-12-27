@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RustSQLiteLLMCache.contains` now ignores entries older than `max_age_seconds`, so it agrees with `get` ([#106](https://github.com/neul-labs/fast-langgraph/issues/106)).
 
 ### Added
+- Documented using fast-langgraph with LangGraph Server.
 - Tests for LangGraph's Functional API (`@entrypoint`, `@task`) with `RustCheckpointSaver`, with and without the shim ([#125](https://github.com/neul-labs/fast-langgraph/issues/125)).
 
 ### Changed
