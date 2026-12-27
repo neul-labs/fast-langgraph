@@ -181,6 +181,9 @@ def _patch_function(
     Returns:
         bool: True if patching was successful, False otherwise.
     """
+    if is_func_patched(module_name, func_name):
+        return True
+
     try:
         # Import the module
         try:

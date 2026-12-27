@@ -37,3 +37,18 @@ def test_rust_backend_availability():
 
     assert hasattr(fast_langgraph, "is_rust_available")
     assert callable(fast_langgraph.is_rust_available)
+
+
+def test_patch_langgraph_is_idempotent_and_unpatches_cleanly():
+    import pytest
+
+    pytest.importorskip("langgraph")
+    import langgraph.pregel._algo as algo
+
+    from fast_langgraph.shim import patch_langgraph, unpatch_langgraph
+
+    original = algo.apply_writes
+    patch_langgraph(verbose=False)
+    patch_langgraph(verbose=False)
+    unpatch_langgraph(verbose=False)
+    assert algo.apply_writes is original
