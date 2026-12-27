@@ -65,8 +65,8 @@ ensuring that channel updates behave identically to the original Python implemen
 
 ```bash
 # Run compatibility tests locally
-python scripts/test_compatibility.py -v
+python scripts/run_compatibility_tests.py -v
 
 # Test against a specific LangGraph branch
-python scripts/test_compatibility.py --branch v0.2.0 -v
+python scripts/run_compatibility_tests.py --branch v0.2.0 -v
 ```

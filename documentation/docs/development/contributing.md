@@ -31,7 +31,7 @@ uv sync --all-extras
 uv run maturin develop
 
 # Verify setup
-uv run python examples/simple_test.py
+uv run python examples/demo_shim.py
 ```
 
 ## Development Workflow
@@ -49,7 +49,7 @@ uv run pytest tests/
 uv run pytest --cov=fast_langgraph tests/
 
 # LangGraph compatibility
-uv run python scripts/test_compatibility.py
+uv run python scripts/run_compatibility_tests.py
 ```
 
 ### Code Quality

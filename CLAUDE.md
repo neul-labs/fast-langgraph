@@ -83,7 +83,7 @@ uv run pytest -m integration
 Run the compatibility script:
 
 ```bash
-uv run python scripts/test_compatibility.py --keep
+uv run python scripts/run_compatibility_tests.py --keep
 ```
 
 Some tests require a built extension, optional dependencies, or external services. Check the relevant test markers and fixtures before interpreting a failure as a regression.
