@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI audits Python and Rust dependencies for advisories and licences ([#42](https://github.com/neul-labs/fast-langgraph/pull/42)).
 - `langgraph-checkpoint` updated from 2.1.2 to 4.1.1 ([#11](https://github.com/neul-labs/fast-langgraph/pull/11)).
 
+### Deprecated
+- `LANGGRAPH_RS_AUTO_PATCH` is deprecated in favor of `FAST_LANGGRAPH_AUTO_PATCH` and now emits a `DeprecationWarning` when set without the new variable ([#105](https://github.com/neul-labs/fast-langgraph/issues/105)).
+
 ### Removed
 - Python 3.9 support (end of life).
 

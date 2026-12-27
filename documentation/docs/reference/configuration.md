@@ -28,6 +28,8 @@ import fast_langgraph
 fast_langgraph.shim.patch_langgraph()
 ```
 
+> **Deprecated:** The legacy `LANGGRAPH_RS_AUTO_PATCH` environment variable is still accepted for backwards compatibility, but emits a `DeprecationWarning` when set without `FAST_LANGGRAPH_AUTO_PATCH`. Migrate to `FAST_LANGGRAPH_AUTO_PATCH`.
+
 ### FAST_LANGGRAPH_LOG_LEVEL
 
 Control logging verbosity.
