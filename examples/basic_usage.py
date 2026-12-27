@@ -20,7 +20,7 @@ try:
     print(f"Output: {result}")
     
     # Demonstrate other components
-    channel = LastValueChannel()
+    channel = LastValueChannel(int)
     channel.update(["test_value"])
     value = channel.get()
     print(f"Channel value: {value}")

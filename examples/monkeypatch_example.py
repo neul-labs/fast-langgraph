@@ -49,7 +49,7 @@ try:
     
     # Create instances using Rust implementations
     executor = PregelExecutor()
-    channel = LastValueChannel()
+    channel = LastValueChannel(int)
     checkpoint = Checkpoint()
     
     print("✓ Created instances using Rust implementations directly")
