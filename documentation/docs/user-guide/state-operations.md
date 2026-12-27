@@ -222,6 +222,44 @@ def process_batch(state, items):
     )
 ```
 
+## Comparing and merging many states
+
+### states_equal
+
+`states_equal(state1, state2)` returns `True` when both dicts have the same keys
+and equal values (checked with `==`).
+
+```python
+from fast_langgraph import states_equal
+
+states_equal({"a": 1, "b": [1, 2]}, {"a": 1, "b": [1, 2]})  # True
+states_equal({"a": 1}, {"a": 1, "b": 2})                    # False (different lengths)
+```
+
+### get_state_diff
+
+`get_state_diff(old_state, new_state)` returns a dict holding only keys that are
+new or whose value changed. Keys missing from `new_state` are **not** reported.
+
+```python
+from fast_langgraph import get_state_diff
+
+get_state_diff({"a": 1, "b": 2}, {"a": 1, "b": 3, "c": 4})  # {"b": 3, "c": 4}
+get_state_diff({"a": 1, "b": 2}, {"a": 1})                    # {} (removals ignored)
+```
+
+### merge_many_dicts
+
+`merge_many_dicts(dicts)` merges a list of dicts in order into a new dict. Later
+dicts win on duplicate keys. Passing anything that is not a dict raises
+`TypeError("All items must be dictionaries")`.
+
+```python
+from fast_langgraph import merge_many_dicts
+
+merge_many_dicts([{"a": 1}, {"b": 2}, {"a": 3}])  # {"a": 3, "b": 2}
+```
+
 ## When to Use What
 
 | Function | Use When |

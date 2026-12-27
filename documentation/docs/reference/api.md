@@ -222,6 +222,31 @@ result = langgraph_state_update(state, updates, append_keys=["messages"])
 
 ---
 
+### states_equal
+
+```python
+states_equal(state1: dict, state2: dict) -> bool
+```
+
+Returns `True` when both dicts have the same length and equal values for every key.
+
+### get_state_diff
+
+```python
+get_state_diff(old_state: dict, new_state: dict) -> dict
+```
+
+Returns the keys in `new_state` that are new or changed. Removed keys are not reported.
+
+### merge_many_dicts
+
+```python
+merge_many_dicts(dicts: list[dict]) -> dict
+```
+
+Merges dicts in order into a new dict (later keys win); raises `TypeError` if any
+item is not a dict.
+
 ### merge_dicts
 
 Shallow dictionary merge.
