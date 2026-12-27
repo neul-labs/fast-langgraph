@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - Python 3.9 support (end of life).
+- Stray root `test_integration.py` and stale test scripts `examples/simple_test.py` and `examples/test_monkeypatch.py`; migrated the uncovered callable-node `Pregel.invoke()` check into `tests/test_pregel.py` (#129).
 
 ## [0.1.15] - 2026-05-07
 

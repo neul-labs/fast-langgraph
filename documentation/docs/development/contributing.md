@@ -31,7 +31,7 @@ uv sync --all-extras
 uv run maturin develop
 
 # Verify setup
-uv run python examples/simple_test.py
+uv run pytest tests/ -q
 ```
 
 ## Development Workflow
