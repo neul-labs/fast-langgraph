@@ -396,3 +396,55 @@ def test_delete_thread(saver: BaseCheckpointSaver) -> None:
     assert saver.get_tuple(_config("keep")) is not None
     threads = {t.config["configurable"]["thread_id"] for t in saver.list(None)}
     assert threads == {"keep"}
+
+
+@pytest.mark.parametrize("patched", [False, True])
+def test_functional_api_with_rust_checkpointer(patched: bool) -> None:
+    from fast_langgraph.shim import patch_langgraph, unpatch_langgraph
+    from langgraph.func import entrypoint, task
+
+    if patched:
+        patch_langgraph(verbose=False)
+    try:
+
+        @task
+        def add_one(n: int) -> int:
+            return n + 1
+
+        @entrypoint(checkpointer=RustCheckpointSaver())
+        def workflow(n: int, *, previous: int | None) -> int:
+            return add_one((previous or 0) + n).result()
+
+        config = _config(f"functional-{patched}")
+        assert workflow.invoke(1, config) == 2
+        assert workflow.invoke(2, config) == 5
+    finally:
+        if patched:
+            unpatch_langgraph(verbose=False)
+
+
+@pytest.mark.parametrize("patched", [False, True])
+def test_functional_api_interrupt_resume(patched: bool) -> None:
+    from fast_langgraph.shim import patch_langgraph, unpatch_langgraph
+    from langgraph.func import entrypoint, task
+
+    if patched:
+        patch_langgraph(verbose=False)
+    try:
+
+        @task
+        def ask(n: int) -> str:
+            answer = interrupt("approve?")
+            return f"{n}:{answer}"
+
+        @entrypoint(checkpointer=RustCheckpointSaver())
+        def workflow(n: int) -> str:
+            return ask(n).result()
+
+        config = _config(f"functional-interrupt-{patched}")
+        first = workflow.invoke(1, config)
+        assert "__interrupt__" in first
+        assert workflow.invoke(Command(resume="yes"), config) == "1:yes"
+    finally:
+        if patched:
+            unpatch_langgraph(verbose=False)
