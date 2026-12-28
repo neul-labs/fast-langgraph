@@ -1,3 +1,4 @@
+
 """
 Shim module for automatic LangGraph acceleration.
 
@@ -120,11 +121,7 @@ def patch_langgraph(verbose: bool = True) -> bool:
 
 def unpatch_langgraph(verbose: bool = True) -> bool:
     """
-    Restore the original LangGraph implementations.
-
-    Note:
-        Executor cache patching cannot be fully reversed without a restart.
-        The cached executors will continue to be reused until the process ends.
+    Restore the original LangGraph and LangChain implementations.
 
     Args:
         verbose: If True, print status messages (default: True)
@@ -146,6 +143,19 @@ def unpatch_langgraph(verbose: bool = True) -> bool:
                     setattr(module, func_name, original_func)
                     unpatched.append(full_func_name)
 
+        # Restore LangChain executor
+        try:
+            from .executor_cache import unpatch_langchain_executor
+
+            if unpatch_langchain_executor():
+                unpatched.append("executor_cache")
+        except Exception as e:
+            if verbose:
+                print(f"Warning: Could not unpatch executor cache: {e}")
+
+        # Reset executor patch status
+        _executor_cache_patched = False
+
         # Clear tracking
         _patched_functions.clear()
         _original_functions.clear()
@@ -155,9 +165,6 @@ def unpatch_langgraph(verbose: bool = True) -> bool:
                 print(f"✓ Successfully unpatched: {', '.join(unpatched)}")
             else:
                 print("✓ No function patches to remove")
-
-            if _executor_cache_patched:
-                print("  ⚠ Note: Executor cache requires restart to fully disable")
 
         return True
 
@@ -174,8 +181,8 @@ def _patch_function(
     Internal function to patch a specific function in a module.
 
     Args:
-        module_name: Name of the module to patch
-        func_name: Name of the function to patch
+        module_name: Name of the module
+        func_name: Name of the function
         accelerator_factory: Function that takes the original function and returns accelerated version
 
     Returns:
