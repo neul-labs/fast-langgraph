@@ -125,6 +125,23 @@ def test_apply_writes_batch():
     assert result == {"count": 3, "name": "test", "items": []}
 
 
+@pytest.mark.parametrize(
+    "writes, message",
+    [
+        ([("a", 1)], r"writes\[0\] must be a dictionary, not tuple"),
+        ([{"a": 1}, None], r"writes\[1\] must be a dictionary, not NoneType"),
+    ],
+)
+def test_apply_writes_batch_rejects_non_dict_writes(writes, message):
+    """Test that a write that is not a dict is an error, not skipped."""
+    state = {"a": 0}
+
+    with pytest.raises(TypeError, match=message):
+        apply_writes_batch(state, writes)
+
+    assert state == {"a": 0}
+
+
 def test_states_equal_identical():
     """Test equality check for identical states."""
     state1 = {"a": 1, "b": [2, 3], "c": {"d": 4}}
