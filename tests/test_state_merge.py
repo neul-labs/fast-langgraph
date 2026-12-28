@@ -219,7 +219,9 @@ def test_langgraph_state_update_append_keeps_earlier_results_unchanged():
     """A later update must not rewrite the result of an earlier one (#83)."""
     state = {"messages": ["a"]}
     first = langgraph_state_update(state, {"messages": ["b"]}, append_keys=["messages"])
-    second = langgraph_state_update(first, {"messages": ["c"]}, append_keys=["messages"])
+    second = langgraph_state_update(
+        first, {"messages": ["c"]}, append_keys=["messages"]
+    )
 
     assert first["messages"] == ["a", "b"]
     assert second["messages"] == ["a", "b", "c"]
