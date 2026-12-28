@@ -8,6 +8,7 @@ Fast-LangGraph provides multiple caching options for different use cases.
 |------------|----------|----------|
 | `@cached` decorator | Function memoization | Simple, automatic |
 | `RustLLMCache` | LLM response caching | Manual control, stats |
+| `RustSQLiteLLMCache` | LLM responses that survive a restart | SQLite file, optional max age, stats |
 | `RustTTLCache` | Time-based caching | Auto-expiration |
 
 !!! warning "Treat persisted cache data as trusted input"
@@ -161,6 +162,59 @@ def cached_llm_call(prompt):
 | Caching a single function | Sharing cache across functions |
 | Simple key-value caching | Need custom key generation |
 | Don't need cache control | Need to clear specific entries |
+
+## RustSQLiteLLMCache
+
+An LLM response cache stored in a SQLite file, so entries survive a restart and other processes
+that open the same file can read them.
+
+### Basic Usage
+
+```python
+from fast_langgraph import RustSQLiteLLMCache
+
+# Entries older than one hour are ignored
+cache = RustSQLiteLLMCache("llm_cache.db", max_age_seconds=3600)
+
+cache.get("prompt1")  # None: a miss
+cache.put("prompt1", "response1")
+cache.get("prompt1")  # "response1": a hit
+cache.contains("prompt1")  # True; does not count as a hit or a miss
+
+print(cache.stats())
+# size: 1, hits: 1, misses: 1, total_cache_hits: 1, hit_rate_percent: 50
+```
+
+`hits` and `misses` count the calls of this object. `total_cache_hits` is read from the database:
+the hits of all entries now in the file. `size` also counts expired entries that were not removed.
+
+### Expiration and Cleanup
+
+`max_age_seconds` is optional; without it, entries never expire. `get()` and `contains()` ignore
+expired entries but leave them in the file. Call `cleanup()` to delete them:
+
+```python
+removed = cache.cleanup()  # Number of deleted entries; 0 without max_age_seconds
+cache.clear()              # Deletes every entry and resets hits and misses
+```
+
+There is no size limit and nothing is evicted, so call `cleanup()` from time to time.
+
+### When to Use RustSQLiteLLMCache vs RustLLMCache
+
+| Use `RustSQLiteLLMCache` when... | Use `RustLLMCache` when... |
+|----------------------------------|----------------------------|
+| Responses must survive a restart | The cache can start empty |
+| Entries should expire by age | You want a size limit (`max_size`) |
+| Several processes share responses | One process, and no disk access on each call |
+
+Use a file path, not `":memory:"`: each call opens its own connection, so an in-memory database
+would be gone after the constructor.
+
+!!! warning "Responses are pickled"
+
+    Responses are stored with `pickle`, and `get()` unpickles them. Only open cache files that
+    your application created, as described in the warning at the top of this page.
 
 ## RustTTLCache
 

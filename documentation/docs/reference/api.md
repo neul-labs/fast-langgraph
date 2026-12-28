@@ -9,6 +9,7 @@ from fast_langgraph import (
     # Caching
     cached,
     RustLLMCache,
+    RustSQLiteLLMCache,
     RustTTLCache,
 
     # Checkpointing
@@ -108,6 +109,43 @@ cache.put("prompt", "response")
 result = cache.get("prompt")  # "response"
 result = cache.get("unknown")  # None
 ```
+
+---
+
+### RustSQLiteLLMCache
+
+LLM response cache stored in a SQLite file.
+
+```python
+class RustSQLiteLLMCache:
+    def __init__(self, db_path: str, max_age_seconds: int | None = None): ...
+    def get(self, prompt: str) -> Any | None: ...
+    def put(self, prompt: str, response: Any) -> None: ...
+    def contains(self, prompt: str) -> bool: ...
+    def cleanup(self) -> int: ...
+    def clear(self) -> None: ...
+    def stats(self) -> dict: ...
+```
+
+**Constructor Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `db_path` | `str` | - | Path of the SQLite file; created if missing |
+| `max_age_seconds` | `int \| None` | `None` | Ignore entries older than this. `None` = never expire |
+
+**Methods:**
+
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `get(prompt)` | `Any \| None` | Cached response, or None if missing or expired |
+| `put(prompt, response)` | `None` | Store a response; it must be picklable |
+| `contains(prompt)` | `bool` | Whether `get` would find an entry |
+| `cleanup()` | `int` | Delete expired entries and return how many |
+| `clear()` | `None` | Delete every entry and reset the counters |
+| `stats()` | `dict` | `size`, `hits`, `misses`, `total_cache_hits` and `hit_rate_percent` |
+
+Responses are pickled: only open files that your application created.
 
 ---
 
