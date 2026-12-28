@@ -1,6 +1,7 @@
 # Checkpointing
 
-Fast-LangGraph provides a high-performance checkpointer for state persistence.
+Fast-LangGraph keeps graph state in Rust-backed checkpoint stores. Use `RustCheckpointSaver`
+with `graph.compile(checkpointer=...)`.
 
 !!! warning "Protect checkpoint databases"
 
@@ -11,7 +12,92 @@ Fast-LangGraph provides a high-performance checkpointer for state persistence.
     across trust boundaries. Restrict filesystem permissions to the application
     account.
 
+## RustCheckpointSaver (in-memory)
+
+`RustCheckpointSaver` implements LangGraph's checkpoint saver contract, so you pass it to
+`graph.compile(checkpointer=...)` like any other LangGraph saver. Checkpoints live as long as
+the saver object, as with LangGraph's `InMemorySaver`: they are lost when the process ends.
+
+### Basic Usage
+
+Each `thread_id` has its own state. A later call on the same thread starts from the saved state.
+
+```python
+import operator
+from typing import Annotated, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from fast_langgraph.checkpoint_wrapper import RustCheckpointSaver
+
+
+class State(TypedDict):
+    n: int
+    log: Annotated[list[str], operator.add]
+
+
+builder = StateGraph(State)
+builder.add_node("inc", lambda state: {"n": state["n"] + 1, "log": ["inc"]})
+builder.add_edge(START, "inc")
+builder.add_edge("inc", END)
+
+app = builder.compile(checkpointer=RustCheckpointSaver())
+config = {"configurable": {"thread_id": "conversation-1"}}
+
+app.invoke({"n": 1, "log": []}, config)
+app.invoke({"n": 10, "log": []}, config)
+
+print(app.get_state(config).values)
+# {'n': 11, 'log': ['inc', 'inc']}
+```
+
+### Interrupt and Resume
+
+A node can pause the graph with `interrupt()`, for example to ask a person for approval. The
+saver keeps the state until you resume the thread with `Command(resume=...)`.
+
+```python
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+
+from fast_langgraph.checkpoint_wrapper import RustCheckpointSaver
+
+
+class Approval(TypedDict):
+    request: str
+    approved: bool
+
+
+def ask_human(state: Approval) -> dict:
+    answer = interrupt({"question": f"Approve {state['request']}?"})
+    return {"approved": answer == "yes"}
+
+
+builder = StateGraph(Approval)
+builder.add_node("ask_human", ask_human)
+builder.add_edge(START, "ask_human")
+builder.add_edge("ask_human", END)
+
+app = builder.compile(checkpointer=RustCheckpointSaver())
+config = {"configurable": {"thread_id": "refund-42"}}
+
+app.invoke({"request": "refund", "approved": False}, config)
+print(app.get_state(config).next)  # ('ask_human',)
+
+result = app.invoke(Command(resume="yes"), config)
+print(result["approved"])  # True
+```
+
 ## RustSQLiteCheckpointer
+
+!!! warning "Does not work with `graph.compile()` yet"
+
+    `RustSQLiteCheckpointer` does not implement LangGraph's saver contract, so the examples
+    below that pass it to `graph.compile(checkpointer=...)` fail. This is tracked in
+    [#34](https://github.com/neul-labs/fast-langgraph/issues/34). Until it is fixed, use
+    `RustCheckpointSaver`.
 
 A drop-in replacement for LangGraph's SQLite checkpointer with 5-6x better performance.
 

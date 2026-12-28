@@ -20,6 +20,8 @@ from fast_langgraph import (
     deep_merge_dicts,
 )
 
+from fast_langgraph.checkpoint_wrapper import RustCheckpointSaver
+
 from fast_langgraph.shim import (
     patch_langgraph,
     unpatch_langgraph,
@@ -146,6 +148,36 @@ cache.get("key")  # None (expired)
 ---
 
 ## Checkpointing
+
+### RustCheckpointSaver
+
+In-memory LangGraph checkpoint saver. It is a `langgraph.checkpoint.base.BaseCheckpointSaver`, so
+pass it to `graph.compile(checkpointer=...)`. Import it from `fast_langgraph.checkpoint_wrapper`.
+
+```python
+class RustCheckpointSaver(BaseCheckpointSaver):
+    def __init__(self, *, serde=None): ...
+```
+
+**Constructor Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `serde` | `SerializerProtocol \| None` | `None` | Serializer for checkpoints, metadata and writes. `None` uses LangGraph's default |
+
+**Methods:** each one also has an async version (`aget_tuple`, `alist`, `aput`, `aput_writes`, `adelete_thread`).
+
+| Method | Description |
+|--------|-------------|
+| `get_tuple(config)` | The checkpoint named in `config`, or the latest one of the thread |
+| `list(config, *, filter=None, before=None, limit=None)` | Checkpoints, newest first within each thread and namespace |
+| `put(config, checkpoint, metadata, new_versions)` | Save a checkpoint |
+| `put_writes(config, writes, task_id, task_path="")` | Save the pending writes of a task |
+| `delete_thread(thread_id)` | Delete every checkpoint and pending write of a thread |
+
+See the [checkpointing guide](../user-guide/checkpointing.md#rustcheckpointsaver-in-memory) for examples.
+
+---
 
 ### RustSQLiteCheckpointer
 
