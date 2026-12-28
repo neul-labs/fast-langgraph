@@ -89,7 +89,6 @@ def test_patch_langchain_executor_silent_by_default(
     assert "Patched LangChain executor" in capsys.readouterr().out
 
 
-
 def test_unpatch_restores_original_executor_after_repeated_patching() -> None:
     """Unpatching after two patch calls restores the exact original function."""
     lc_config = pytest.importorskip("langchain_core.runnables.config")

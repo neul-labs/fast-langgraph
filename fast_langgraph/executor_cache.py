@@ -1,3 +1,4 @@
+
 """
 Thread pool executor caching for Fast LangGraph.
 
@@ -20,6 +21,7 @@ _original_get_executor: Optional[Callable[..., Any]] = None
 _patched_lc_config: Any = None
 _patched_get_executor: Any = None
 _langchain_patch_lock = threading.RLock()
+
 
 class ContextThreadPoolExecutor(ThreadPoolExecutor):
     """
@@ -175,13 +177,13 @@ def patch_langchain_executor(verbose: bool = False) -> bool:
         from langchain_core.runnables import config as lc_config
 
         with _langchain_patch_lock:
-            current_executor = getattr(
-                lc_config, "get_executor_for_config", None
-            )
+            current_executor = getattr(lc_config, "get_executor_for_config", None)
 
             if current_executor is None:
                 if verbose:
-                    print("Warning: Could not find get_executor_for_config in langchain_core")
+                    print(
+                        "Warning: Could not find get_executor_for_config in langchain_core"
+                    )
                 return False
 
             if (
@@ -211,9 +213,7 @@ def patch_langchain_executor(verbose: bool = False) -> bool:
                 return CachedExecutorContext(max_workers)
 
             _patched_get_executor = get_executor_for_config_cached
-            lc_config.get_executor_for_config = (
-                get_executor_for_config_cached
-            )  # type: ignore[assignment]
+            lc_config.get_executor_for_config = _patched_get_executor
 
             if verbose:
                 print("Patched LangChain executor to use caching")

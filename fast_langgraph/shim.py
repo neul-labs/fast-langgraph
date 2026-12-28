@@ -1,4 +1,3 @@
-
 """
 Shim module for automatic LangGraph acceleration.
 
