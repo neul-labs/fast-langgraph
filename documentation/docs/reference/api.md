@@ -18,6 +18,9 @@ from fast_langgraph import (
     langgraph_state_update,
     merge_dicts,
     deep_merge_dicts,
+    merge_many_dicts,
+    states_equal,
+    get_state_diff,
 )
 
 from fast_langgraph.shim import (
@@ -278,6 +281,79 @@ base = {"config": {"a": 1, "b": 2}}
 override = {"config": {"b": 3}}
 result = deep_merge_dicts(base, override)
 # {'config': {'a': 1, 'b': 3}}
+```
+
+---
+
+### merge_many_dicts
+
+Merge a list of dictionaries left to right.
+
+```python
+def merge_many_dicts(dicts: list[dict]) -> dict: ...
+```
+
+**Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `dicts` | `list[dict]` | Dictionaries to merge, in order |
+
+**Returns:** New dict; later dictionaries override earlier ones. An empty
+list gives `{}`. A non-dict item raises `TypeError`.
+
+**Example:**
+
+```python
+from fast_langgraph import merge_many_dicts
+
+result = merge_many_dicts([{"a": 1, "b": 1}, {"b": 2}, {"c": 3}])
+# {'a': 1, 'b': 2, 'c': 3}
+```
+
+---
+
+### states_equal
+
+Check whether two state dictionaries are equal.
+
+```python
+def states_equal(state1: dict, state2: dict) -> bool: ...
+```
+
+**Returns:** `True` when both dicts have the same keys and every value
+compares equal with `==`; `False` for different lengths, keys, or values.
+
+**Example:**
+
+```python
+from fast_langgraph import states_equal
+
+states_equal({"count": 1}, {"count": 1})
+# True
+```
+
+---
+
+### get_state_diff
+
+Return the new and changed keys between two states.
+
+```python
+def get_state_diff(old_state: dict, new_state: dict) -> dict: ...
+```
+
+**Returns:** New dict holding each key of `new_state` that is missing from
+`old_state` or whose value changed. Removed keys are not reported, and
+identical states give `{}`.
+
+**Example:**
+
+```python
+from fast_langgraph import get_state_diff
+
+diff = get_state_diff({"count": 1, "name": "a"}, {"count": 2, "name": "a"})
+# {'count': 2}
 ```
 
 ---
