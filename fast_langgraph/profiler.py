@@ -7,18 +7,21 @@ These tools help identify bottlenecks and optimize graph performance.
 import json
 import time
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, TypeVar
 
 if TYPE_CHECKING:
+    from opentelemetry.trace import Tracer
+
     from .profiler_callback import ProfilerCallbackHandler
 
 
 class NodeProfiler:
     """Profile individual node execution times."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, tracer: "Tracer | None" = None) -> None:
+        self._tracer = tracer
         self.node_times: Dict[str, List[float]] = defaultdict(list)
         self.node_counts: Dict[str, int] = defaultdict(int)
         self.errors: Dict[str, int] = defaultdict(int)
@@ -34,14 +37,22 @@ class NodeProfiler:
     @contextmanager
     def profile_node(self, node_name: str) -> Iterator[None]:
         """Context manager to profile a single node execution."""
-        start = time.perf_counter()
-        try:
-            yield
-        except BaseException:
-            self.record(node_name, time.perf_counter() - start, error=True)
-            raise
-        else:
-            self.record(node_name, time.perf_counter() - start)
+        span = (
+            self._tracer.start_as_current_span(
+                "langgraph.node", attributes={"langgraph.node.name": node_name}
+            )
+            if self._tracer is not None
+            else nullcontext()
+        )
+        with span:
+            start = time.perf_counter()
+            try:
+                yield
+            except BaseException:
+                self.record(node_name, time.perf_counter() - start, error=True)
+                raise
+            else:
+                self.record(node_name, time.perf_counter() - start)
 
     def get_stats(self) -> Dict[str, Dict[str, float]]:
         """Get profiling statistics for all nodes."""
@@ -105,8 +116,9 @@ class NodeProfiler:
 class GraphProfiler:
     """Comprehensive profiling for LangGraph execution."""
 
-    def __init__(self) -> None:
-        self.node_profiler = NodeProfiler()
+    def __init__(self, *, tracer: "Tracer | None" = None) -> None:
+        self._tracer = tracer
+        self.node_profiler = NodeProfiler(tracer=tracer)
         self.graph_runs: List[Dict[str, Any]] = []
         self._run_lock = Lock()
         self.checkpoints_saved = 0
@@ -117,11 +129,17 @@ class GraphProfiler:
     @contextmanager
     def profile_run(self) -> Iterator["GraphProfiler"]:
         """Context manager to profile an entire graph run."""
-        start = time.perf_counter()
-        try:
-            yield self
-        finally:
-            self._record_run(start)
+        span = (
+            self._tracer.start_as_current_span("langgraph.run")
+            if self._tracer is not None
+            else nullcontext()
+        )
+        with span:
+            start = time.perf_counter()
+            try:
+                yield self
+            finally:
+                self._record_run(start)
 
     def _record_run(self, start: float) -> None:
         end = time.perf_counter()
