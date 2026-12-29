@@ -177,6 +177,37 @@ def test_cached_decorator_with_kwargs():
     assert call_count == 2
 
 
+def test_cached_decorator_ignores_kwarg_order():
+    """The same keyword arguments in another order are the same call."""
+    calls = []
+
+    @cached
+    def func(a, b):
+        calls.append((a, b))
+        return a - b
+
+    assert func(a=1, b=2) == -1
+    assert func(b=2, a=1) == -1
+    assert calls == [(1, 2)]
+    assert func.cache_stats()["hits"] == 1
+
+    # Swapped values are still a different call
+    assert func(a=2, b=1) == 1
+    assert calls == [(1, 2), (2, 1)]
+
+
+@pytest.mark.parametrize("cache_class", [RustFunctionCache, RustTTLCache])
+def test_cache_key_ignores_kwarg_order(cache_class):
+    """Both caches find an entry whatever the order of the keyword arguments."""
+    cache = cache_class(max_size=100)
+    # The values can't be compared with each other; only the names are sorted
+    cache.put((), "result", {"a": 1, "b": None, "c": {"x": 1}})
+
+    reordered = {"c": {"x": 1}, "a": 1, "b": None}
+    assert cache.get((), reordered) == "result"
+    assert cache.get((), {"a": None, "b": 1, "c": {"x": 1}}) is None
+
+
 def test_cached_decorator_stats():
     """Test cached decorator statistics."""
 
