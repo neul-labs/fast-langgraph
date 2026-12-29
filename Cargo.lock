@@ -341,6 +341,7 @@ dependencies = [
  "chrono",
  "criterion",
  "flate2",
+ "hashlink",
  "lz4",
  "num_cpus",
  "petgraph",
