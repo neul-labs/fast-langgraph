@@ -1,4 +1,3 @@
-
 """
 Thread pool executor caching for Fast LangGraph.
 
@@ -170,7 +169,14 @@ class CachedExecutorContext:
 
 
 def patch_langchain_executor(verbose: bool = False) -> bool:
-    """Patch LangChain's executor creation to use cached executors."""
+    """
+    Patch LangChain's executor creation to use cached executors.
+
+    Executors are created once per max_workers value and reused.
+
+    Args:
+        verbose: If True, print status messages (default: False)
+    """
     global _original_get_executor, _patched_lc_config, _patched_get_executor
 
     try:
@@ -182,7 +188,7 @@ def patch_langchain_executor(verbose: bool = False) -> bool:
             if current_executor is None:
                 if verbose:
                     print(
-                        "Warning: Could not find get_executor_for_config in langchain_core"
+                        "⚠ Warning: Could not find get_executor_for_config in langchain_core"
                     )
                 return False
 
@@ -192,7 +198,7 @@ def patch_langchain_executor(verbose: bool = False) -> bool:
                 and current_executor is _patched_get_executor
             ):
                 if verbose:
-                    print("Patched LangChain executor to use caching")
+                    print("✓ Patched LangChain executor to use caching")
                 return True
 
             if _original_get_executor is None:
@@ -216,18 +222,18 @@ def patch_langchain_executor(verbose: bool = False) -> bool:
             lc_config.get_executor_for_config = _patched_get_executor
 
             if verbose:
-                print("Patched LangChain executor to use caching")
+                print("✓ Patched LangChain executor to use caching")
 
             return True
 
     except ImportError:
         if verbose:
-            print("Warning: langchain_core not available, executor caching disabled")
+            print("⚠ Warning: langchain_core not available, executor caching disabled")
         return False
 
     except Exception as e:
         if verbose:
-            print(f"Error patching executor: {e}")
+            print(f"✗ Error patching executor: {e}")
         return False
 
 

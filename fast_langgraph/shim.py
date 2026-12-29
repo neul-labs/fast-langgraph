@@ -180,8 +180,8 @@ def _patch_function(
     Internal function to patch a specific function in a module.
 
     Args:
-        module_name: Name of the module
-        func_name: Name of the function
+        module_name: Name of the module to patch
+        func_name: Name of the function to patch
         accelerator_factory: Function that takes the original function and returns accelerated version
 
     Returns:
