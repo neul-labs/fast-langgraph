@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tests for LangGraph's Functional API (`@entrypoint`, `@task`) with `RustCheckpointSaver`, with and without the shim ([#125](https://github.com/neul-labs/fast-langgraph/issues/125)).
 
 ### Changed
+- `RustCheckpointSaver.list()` now reuses the checkpoint record read for metadata filtering instead of fetching it twice ([#104](https://github.com/neul-labs/fast-langgraph/issues/104)).
 - Documented executor pool reuse and cleanup in FastAPI and prefork workers (#128).
 - Test `RustCheckpointSaver` against `InMemorySaver` for subgraph state, history, interrupt and resume, and verify thread deletion across namespaces ([#111](https://github.com/neul-labs/fast-langgraph/issues/111)).
 - CI also tests against the latest LangGraph 1.3.x, alongside the version locked in `uv.lock` ([#63](https://github.com/neul-labs/fast-langgraph/pull/63)).
