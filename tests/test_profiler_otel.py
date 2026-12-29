@@ -1,8 +1,38 @@
 """Optional OpenTelemetry integration for the profiling context managers."""
 
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from fast_langgraph.profiler import GraphProfiler
+
+
+def test_profiling_without_opentelemetry() -> None:
+    """Keep profiling usable without OpenTelemetry even in all-extras CI."""
+    script = """
+import sys
+sys.modules["opentelemetry"] = None
+
+from fast_langgraph.profiler import GraphProfiler
+
+profiler = GraphProfiler()
+with profiler.profile_run():
+    with profiler.node_profiler.profile_node("retrieve"):
+        pass
+
+summary = profiler.get_summary()
+assert summary["total_runs"] == 1
+assert summary["node_stats"]["retrieve"]["count"] == 1
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.fixture
