@@ -64,12 +64,15 @@ result = langgraph_state_update(state, updates, append_keys=["messages"])
 
 ### Performance
 
-| Workload | Steps | Rust | Python | Speedup |
-|----------|-------|------|--------|---------|
-| Quick | 1000 | 1.83 ms | 83.98 ms | **45.9x** |
-| Medium | 100 | 0.57 ms | 7.56 ms | **13.2x** |
+Both implementations shallow-copy the dictionary and append in place to the existing message list. Each starts from an independent deep copy of a **10-message** state, outside timing. Every pattern adds messages with 200-character content and ends with **10,010 messages**.
 
-Rust excels at sustained state updates where Python's object overhead accumulates.
+| Workload | Updates | Messages/update | Rust total | Python total | Python/Rust time ratio |
+|----------|---------|-----------------|------------|--------------|------------------------|
+| Quick | 1000 | 10 | 2.276 ms | 0.776 ms | **0.34x** |
+| Medium | 100 | 100 | 0.596 ms | 0.208 ms | **0.35x** |
+| Long | 20 | 500 | 0.468 ms | 0.098 ms | **0.21x** |
+
+Measured on **2026-12-29** with **CPython 3.13.15** and a release build; times are medians per implementation over three runs, and ratios use those medians. Rust was slower for all three patterns: Python was **2.9–4.8x faster**. See [benchmark methodology](../development/benchmarks.md#sustained-state-updates) for the environment and scope.
 
 ## merge_dicts
 
@@ -291,11 +294,9 @@ def process_batch(state, items):
 
 ## Performance Considerations
 
-### Rust Excels At
+### Measure Your Workload
 
-1. **Sustained updates** - Many sequential state modifications
-2. **Large state** - Complex nested structures
-3. **Append operations** - Building up lists over time
+The sustained append benchmark above found Python faster for all three update patterns. Large lists and many sequential updates do not by themselves guarantee a Rust speedup; profile your actual state and update sizes.
 
 ### Python Is Fine For
 

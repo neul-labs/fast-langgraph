@@ -12,7 +12,7 @@
 
 ---
 
-Fast-LangGraph provides drop-in components that deliver **up to 700x speedups** for checkpoint operations and **10-50x speedups** for state management in your LangGraph applications.
+Fast-LangGraph provides drop-in components that deliver **up to 700x speedups** for checkpoint operations, alongside state management APIs for your LangGraph applications. The corrected sustained-update benchmark found Python **2.9–4.8x faster** for in-place appends.
 
 ## Why Fast-LangGraph?
 
@@ -21,7 +21,7 @@ LangGraph is excellent for building AI agents, but production workloads often en
 | Problem | Impact | Fast-LangGraph Solution |
 |---------|--------|------------------------|
 | **Checkpoint serialization** | Python's `deepcopy` is slow for complex state | Rust-based serialization (up to 737x faster) |
-| **State management at scale** | High-frequency updates accumulate overhead | Optimized state operations (13-46x faster) |
+| **State management at scale** | High-frequency updates accumulate overhead | State-update API; profile your workload before choosing it |
 | **Repeated LLM calls** | Identical prompts waste API costs | Built-in response caching (10x+ speedup) |
 
 Fast-LangGraph solves these by reimplementing critical paths in Rust while maintaining full API compatibility.
@@ -31,9 +31,11 @@ Fast-LangGraph solves these by reimplementing critical paths in Rust while maint
 | Operation | Speedup | Use Case |
 |-----------|---------|----------|
 | Checkpoint Serialization (250KB) | **737x** | Large agent state |
-| Sustained State Updates | **46x** | Long-running graphs |
+| Sustained State Updates | **0.21–0.35x** (Rust slower) | In-place message appends; Python/Rust time ratio |
 | End-to-End Graph Execution | **2.8x** | Production workloads |
 | LLM Response Caching | **10x** | Repeated prompts |
+
+For sustained state updates, Python was **2.9–4.8x faster** in the corrected comparison measured on 2026-12-29 with CPython 3.13.15. See the [workload sizes and methodology](development/benchmarks.md#sustained-state-updates).
 
 ## Two Ways to Accelerate
 
