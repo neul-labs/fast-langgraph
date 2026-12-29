@@ -13,12 +13,16 @@ import threading
 import time
 from collections.abc import Callable
 from typing import Annotated, Any, List, TypedDict
+from unittest.mock import patch
 
 import pytest
 
 pytest.importorskip("langgraph")
 
-from langgraph.checkpoint.base import BaseCheckpointSaver  # noqa: E402
+from langgraph.checkpoint.base import (  # noqa: E402
+    BaseCheckpointSaver,
+    empty_checkpoint,
+)
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 from langgraph.types import Command, StateSnapshot, interrupt  # noqa: E402
@@ -165,6 +169,22 @@ def test_get_tuple_returns_latest_checkpoint(saver: BaseCheckpointSaver) -> None
     older = list(saver.list(_config("latest"), before=latest.config))
     assert all(t.config["configurable"]["checkpoint_id"] < newest_id for t in older)
     assert len(older) == len(history) - 1
+
+
+def test_list_reads_each_checkpoint_once() -> None:
+    saver = RustCheckpointSaver()
+    config = _config("reads")
+    # Put checkpoints directly so pending writes don't add their own store reads.
+    checkpoints = [empty_checkpoint() for _ in range(3)]
+    for step, checkpoint in enumerate(checkpoints):
+        saver.put(config, checkpoint, {"step": step}, {})
+
+    with patch.object(saver, "_store", wraps=saver._store) as store:
+        history = list(saver.list(config))
+
+    ids = sorted(checkpoint["id"] for checkpoint in checkpoints)
+    assert sorted(item.checkpoint["id"] for item in history) == ids
+    assert sorted(call.args[1] for call in store.get.call_args_list) == ids
 
 
 def _history(app: Any, config: dict) -> list[tuple]:

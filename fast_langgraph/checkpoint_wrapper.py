@@ -106,12 +106,14 @@ class _RustStoreSaver(BaseCheckpointSaver):  # type: ignore[type-arg,misc]
         checkpoint_id: str,
         config: Dict[str, Any] | None = None,
         metadata: Dict[str, Any] | None = None,
+        record: Tuple[Any, Any, str | None] | None = None,
     ) -> CheckpointTuple | None:
-        record = self._read(
-            _bucket("checkpoints", thread_id, checkpoint_ns), checkpoint_id
-        )
         if record is None:
-            return None
+            record = self._read(
+                _bucket("checkpoints", thread_id, checkpoint_ns), checkpoint_id
+            )
+            if record is None:
+                return None
         checkpoint_typed, metadata_typed, parent_checkpoint_id = record
         return CheckpointTuple(
             config=config
@@ -217,7 +219,11 @@ class _RustStoreSaver(BaseCheckpointSaver):  # type: ignore[type-arg,misc]
                     if limit is not None and len(results) >= limit:
                         return results
                     loaded = self._load(
-                        thread_id, checkpoint_ns, checkpoint_id, metadata=metadata
+                        thread_id,
+                        checkpoint_ns,
+                        checkpoint_id,
+                        metadata=metadata,
+                        record=record,
                     )
                     if loaded is not None:
                         results.append(loaded)
