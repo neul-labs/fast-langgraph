@@ -102,3 +102,64 @@ def test_legacy_database_without_codec_column_still_reads():
             loaded["channel_values"]["messages"]
             == checkpoint["channel_values"]["messages"]
         )
+
+
+def _make_legacy_database(db_path):
+    """Write a zstd row, then drop the codec column to mimic a database created before it existed."""
+    RustSQLiteCheckpointer(db_path, compression="zstd").put(
+        "thread1", "cp1", _checkpoint()
+    )
+    conn = sqlite3.connect(db_path)
+    conn.execute("ALTER TABLE checkpoints DROP COLUMN codec")
+    conn.commit()
+    conn.close()
+
+
+def test_reopening_legacy_database_is_idempotent():
+    """Opening a legacy database twice runs the migration once and keeps its rows readable."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = os.path.join(tmpdir, "codec.db")
+        _make_legacy_database(db_path)
+
+        RustSQLiteCheckpointer(db_path, compression="zstd")
+        loaded = RustSQLiteCheckpointer(db_path, compression="zstd").get(
+            "thread1", "cp1"
+        )
+
+        assert loaded is not None
+        assert loaded["step"] == 3
+
+
+def _open_checkpointer(db_path, barrier):
+    """Worker: open the database once every worker is ready. Returns None on success or the error text."""
+    barrier.wait()
+    try:
+        RustSQLiteCheckpointer(db_path, compression="zstd")
+    except Exception as exc:  # noqa: BLE001 - reported back to the test
+        return str(exc)
+    return None
+
+
+def test_concurrent_open_of_legacy_database_migrates_once():
+    """Several processes opening the same legacy database at once all succeed."""
+    import multiprocessing
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = os.path.join(tmpdir, "codec.db")
+        _make_legacy_database(db_path)
+
+        ctx = multiprocessing.get_context("spawn")
+        workers = 6
+        with ctx.Manager() as manager:
+            barrier = manager.Barrier(workers)
+            with ctx.Pool(workers) as pool:
+                results = pool.starmap(
+                    _open_checkpointer, [(db_path, barrier)] * workers, chunksize=1
+                )
+
+        assert results == [None] * workers
+
+        loaded = RustSQLiteCheckpointer(db_path, compression="zstd").get(
+            "thread1", "cp1"
+        )
+        assert loaded is not None

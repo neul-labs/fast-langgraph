@@ -312,12 +312,33 @@ impl RustSQLiteCheckpointer {
         let conn = Connection::open(&self.db_path)
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
 
+        // Several processes may open the same database at once. Take the write lock before
+        // checking for the codec column, so only one of them runs the migration; the others
+        // wait for it and then see the column.
+        conn.busy_timeout(std::time::Duration::from_secs(30))
+            .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
+        conn.execute_batch("BEGIN IMMEDIATE")
+            .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
+
+        match Self::create_schema(&conn) {
+            Ok(()) => conn.execute_batch("COMMIT").map_err(|e| {
+                pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e))
+            }),
+            Err(err) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                Err(err)
+            }
+        }
+    }
+
+    /// Create the table and index, and migrate older databases. Must run inside a write transaction.
+    fn create_schema(conn: &Connection) -> PyResult<()> {
         conn.execute(
             "CREATE TABLE IF NOT EXISTS checkpoints (
                 thread_id TEXT NOT NULL,
                 checkpoint_id TEXT NOT NULL,
                 data BLOB NOT NULL,
-                codec TEXT NOT NULL DEFAULT 'none',
+                codec TEXT NOT NULL DEFAULT 'legacy',
                 created_at TEXT NOT NULL,
                 PRIMARY KEY (thread_id, checkpoint_id)
             )",
@@ -326,7 +347,8 @@ impl RustSQLiteCheckpointer {
         .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Create table error: {}", e)))?;
 
         // Databases created before the codec column existed: their rows get the 'legacy'
-        // marker, since the codec they were written with cannot be recovered
+        // marker, since the codec they were written with cannot be recovered. The default is
+        // also 'legacy' for new tables, so a row written without naming a codec keeps the fallback.
         let has_codec_column = {
             let mut stmt = conn
                 .prepare("PRAGMA table_info(checkpoints)")

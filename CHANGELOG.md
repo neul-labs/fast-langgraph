@@ -7,9 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- SQLite checkpoints now store the codec per row, so a checkpoint written with `compression="zstd"` reads back correctly from a checkpointer opened without compression. A failed decompression now raises an error naming the codec instead of a confusing MessagePack `Deserialization error` ([#100](https://github.com/neul-labs/fast-langgraph/issues/100)).
-
 ### Documentation
 - Added a LangGraph Server setup example for enabling automatic acceleration and checking patch status.
 - Documented `states_equal`, `get_state_diff` and `merge_many_dicts` in the state operations guide and the API reference ([#127](https://github.com/neul-labs/fast-langgraph/issues/127)).
@@ -19,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `RustFunctionCache`, `RustTTLCache` and `RustLLMCache` now evict the least recently used entry. A cache with `max_size=0` stores no entries ([#97](https://github.com/neul-labs/fast-langgraph/issues/97)).
+- SQLite checkpoints now store the codec per row, so a checkpoint written with `compression="zstd"` reads back correctly from a checkpointer opened without compression. A failed decompression now raises an error naming the codec instead of a confusing MessagePack `Deserialization error` ([#100](https://github.com/neul-labs/fast-langgraph/issues/100)).
 - `enable_all_optimizations(verbose=False)` is now silent and patches the LangChain executor once via `shim.patch_langgraph(verbose=verbose)`; `patch_langchain_executor()` now takes `verbose: bool = False` ([#72](https://github.com/neul-labs/fast-langgraph/issues/72)).
 - Wildcard imports work without the Rust extension, and accessing a Rust-only export explains how to install the extension (#116).
 - `RustCheckpointSaver` now follows LangGraph's checkpoint saver contract, so it works with `graph.compile(checkpointer=...)`: `put` accepts `new_versions`, metadata and pending writes are kept, `get` returns the latest checkpoint, and the async methods are implemented. It passes LangGraph's checkpoint conformance suite ([#61](https://github.com/neul-labs/fast-langgraph/pull/61)).
