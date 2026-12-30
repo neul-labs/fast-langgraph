@@ -144,3 +144,43 @@ jobs:
           else
             echo "Version unchanged, no tag needed"
           fi
+
+  examples:
+    name: Examples
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install dependencies
+        run: uv sync --all-extras
+
+      - name: Build extension
+        run: uv run maturin develop --release
+
+      # Every examples/*.py file is executed by tests/test_examples.py. An
+      # example that needs a network service or a credential is listed in
+      # SKIPPED in that file with the reason it cannot run here; none are
+      # skipped today, and a failing example is fixed rather than skipped.
+      - name: Run examples
+        # The examples run in their own processes, so this job collects no
+        # coverage for fast_langgraph and --no-cov keeps the report honest.
+        run: uv run pytest tests/test_examples.py -v --no-cov
