@@ -27,23 +27,33 @@ def test_zstd_row_reads_back_with_uncompressed_checkpointer():
         db_path = os.path.join(tmpdir, "codec.db")
         checkpoint = _checkpoint()
 
-        RustSQLiteCheckpointer(db_path, compression="zstd").put("thread1", "cp1", checkpoint)
+        RustSQLiteCheckpointer(db_path, compression="zstd").put(
+            "thread1", "cp1", checkpoint
+        )
 
         loaded = RustSQLiteCheckpointer(db_path).get("thread1", "cp1")
 
         assert loaded is not None
         assert loaded["step"] == 3
-        assert loaded["channel_values"]["messages"] == checkpoint["channel_values"]["messages"]
+        assert (
+            loaded["channel_values"]["messages"]
+            == checkpoint["channel_values"]["messages"]
+        )
 
 
 def test_corrupted_blob_raises_decompression_error():
     """A row whose data cannot be decompressed raises an error naming the codec."""
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = os.path.join(tmpdir, "codec.db")
-        RustSQLiteCheckpointer(db_path, compression="zstd").put("thread1", "cp1", _checkpoint())
+        RustSQLiteCheckpointer(db_path, compression="zstd").put(
+            "thread1", "cp1", _checkpoint()
+        )
 
         conn = sqlite3.connect(db_path)
-        conn.execute("UPDATE checkpoints SET data = ? WHERE checkpoint_id = 'cp1'", (b"not zstd",))
+        conn.execute(
+            "UPDATE checkpoints SET data = ? WHERE checkpoint_id = 'cp1'",
+            (b"not zstd",),
+        )
         conn.commit()
         conn.close()
 
@@ -58,7 +68,9 @@ def test_unknown_codec_raises_error():
         RustSQLiteCheckpointer(db_path).put("thread1", "cp1", _checkpoint())
 
         conn = sqlite3.connect(db_path)
-        conn.execute("UPDATE checkpoints SET codec = 'bogus' WHERE checkpoint_id = 'cp1'")
+        conn.execute(
+            "UPDATE checkpoints SET codec = 'bogus' WHERE checkpoint_id = 'cp1'"
+        )
         conn.commit()
         conn.close()
 
@@ -71,7 +83,9 @@ def test_legacy_database_without_codec_column_still_reads():
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = os.path.join(tmpdir, "codec.db")
         checkpoint = _checkpoint()
-        RustSQLiteCheckpointer(db_path, compression="zstd").put("thread1", "cp1", checkpoint)
+        RustSQLiteCheckpointer(db_path, compression="zstd").put(
+            "thread1", "cp1", checkpoint
+        )
 
         conn = sqlite3.connect(db_path)
         conn.execute("ALTER TABLE checkpoints DROP COLUMN codec")
@@ -79,7 +93,12 @@ def test_legacy_database_without_codec_column_still_reads():
         conn.close()
 
         # Opening the database runs the migration that adds the codec column
-        loaded = RustSQLiteCheckpointer(db_path, compression="zstd").get("thread1", "cp1")
+        loaded = RustSQLiteCheckpointer(db_path, compression="zstd").get(
+            "thread1", "cp1"
+        )
 
         assert loaded is not None
-        assert loaded["channel_values"]["messages"] == checkpoint["channel_values"]["messages"]
+        assert (
+            loaded["channel_values"]["messages"]
+            == checkpoint["channel_values"]["messages"]
+        )
