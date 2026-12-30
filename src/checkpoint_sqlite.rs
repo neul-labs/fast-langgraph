@@ -12,6 +12,10 @@ use zstd;
 
 use crate::rust_checkpoint::CheckpointData;
 
+/// Codec marker for rows written before the `codec` column existed
+#[cfg(feature = "sqlite")]
+const LEGACY_CODEC: &str = "legacy";
+
 /// Compression algorithm
 #[derive(Debug, Clone, Copy)]
 pub enum Compression {
@@ -35,15 +39,36 @@ impl Compression {
         }
     }
 
-    fn decompress(&self, data: &[u8]) -> Vec<u8> {
+    fn decompress(&self, data: &[u8]) -> Result<Vec<u8>, String> {
         match self {
-            Compression::None => data.to_vec(),
+            Compression::None => Ok(data.to_vec()),
             #[cfg(feature = "compression-zstd")]
-            Compression::Zstd => zstd::decode_all(data).unwrap_or_else(|_| data.to_vec()),
+            Compression::Zstd => zstd::decode_all(data).map_err(|e| e.to_string()),
             #[cfg(feature = "compression-lz4")]
-            Compression::Lz4 => {
-                lz4::block::decompress(data, None).unwrap_or_else(|_| data.to_vec())
-            }
+            Compression::Lz4 => lz4::block::decompress(data, None).map_err(|e| e.to_string()),
+        }
+    }
+
+    /// Name stored in the `codec` column of each row
+    fn name(&self) -> &'static str {
+        match self {
+            Compression::None => "none",
+            #[cfg(feature = "compression-zstd")]
+            Compression::Zstd => "zstd",
+            #[cfg(feature = "compression-lz4")]
+            Compression::Lz4 => "lz4",
+        }
+    }
+
+    /// Parse a codec name read from a row; `None` if this build cannot decode it
+    fn from_name(name: &str) -> Option<Compression> {
+        match name {
+            "none" => Some(Compression::None),
+            #[cfg(feature = "compression-zstd")]
+            "zstd" => Some(Compression::Zstd),
+            #[cfg(feature = "compression-lz4")]
+            "lz4" => Some(Compression::Lz4),
+            _ => None,
         }
     }
 }
@@ -125,9 +150,9 @@ impl RustSQLiteCheckpointer {
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
 
         conn.execute(
-            "INSERT OR REPLACE INTO checkpoints (thread_id, checkpoint_id, data, created_at)
-             VALUES (?1, ?2, ?3, datetime('now'))",
-            params![thread_id, checkpoint_id, data],
+            "INSERT OR REPLACE INTO checkpoints (thread_id, checkpoint_id, data, codec, created_at)
+             VALUES (?1, ?2, ?3, ?4, datetime('now'))",
+            params![thread_id, checkpoint_id, data, self.compression.name()],
         )
         .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Insert error: {}", e)))?;
 
@@ -144,16 +169,37 @@ impl RustSQLiteCheckpointer {
         let conn = Connection::open(&self.db_path)
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
 
-        let result: SqliteResult<Vec<u8>> = conn.query_row(
-            "SELECT data FROM checkpoints WHERE thread_id = ?1 AND checkpoint_id = ?2",
+        let result: SqliteResult<(Vec<u8>, String)> = conn.query_row(
+            "SELECT data, codec FROM checkpoints WHERE thread_id = ?1 AND checkpoint_id = ?2",
             params![thread_id, checkpoint_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         );
 
         match result {
-            Ok(compressed_data) => {
-                // Decompress if needed
-                let serialized = self.compression.decompress(&compressed_data);
+            Ok((stored_data, codec_name)) => {
+                let serialized = if codec_name == LEGACY_CODEC {
+                    // Rows written before the codec column existed: the codec is unknown,
+                    // so decode with this checkpointer's codec and fall back to raw bytes
+                    // (the behaviour these rows always had)
+                    self.compression
+                        .decompress(&stored_data)
+                        .unwrap_or_else(|_| stored_data.clone())
+                } else {
+                    // Decompress with the codec the row was written with, not the one
+                    // this checkpointer was opened with
+                    let codec = Compression::from_name(&codec_name).ok_or_else(|| {
+                        pyo3::exceptions::PyValueError::new_err(format!(
+                            "Unknown codec '{}' for checkpoint {}/{}",
+                            codec_name, thread_id, checkpoint_id
+                        ))
+                    })?;
+                    codec.decompress(&stored_data).map_err(|e| {
+                        pyo3::exceptions::PyValueError::new_err(format!(
+                            "Decompression failed for checkpoint {}/{} (codec '{}'): {}",
+                            thread_id, checkpoint_id, codec_name, e
+                        ))
+                    })?
+                };
 
                 // Deserialize using MessagePack
                 let checkpoint_data: CheckpointData =
@@ -271,12 +317,38 @@ impl RustSQLiteCheckpointer {
                 thread_id TEXT NOT NULL,
                 checkpoint_id TEXT NOT NULL,
                 data BLOB NOT NULL,
+                codec TEXT NOT NULL DEFAULT 'none',
                 created_at TEXT NOT NULL,
                 PRIMARY KEY (thread_id, checkpoint_id)
             )",
             [],
         )
         .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Create table error: {}", e)))?;
+
+        // Databases created before the codec column existed: their rows get the 'legacy'
+        // marker, since the codec they were written with cannot be recovered
+        let has_codec_column = {
+            let mut stmt = conn
+                .prepare("PRAGMA table_info(checkpoints)")
+                .map_err(|e| {
+                    pyo3::exceptions::PyIOError::new_err(format!("Schema error: {}", e))
+                })?;
+            let columns: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Schema error: {}", e)))?
+                .collect::<Result<_, _>>()
+                .map_err(|e| {
+                    pyo3::exceptions::PyIOError::new_err(format!("Schema error: {}", e))
+                })?;
+            columns.iter().any(|c| c == "codec")
+        };
+        if !has_codec_column {
+            conn.execute(
+                "ALTER TABLE checkpoints ADD COLUMN codec TEXT NOT NULL DEFAULT 'legacy'",
+                [],
+            )
+            .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Migration error: {}", e)))?;
+        }
 
         // Create index for faster lookups
         conn.execute(

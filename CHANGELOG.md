@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- SQLite checkpoints now store the codec per row, so a checkpoint written with `compression="zstd"` reads back correctly from a checkpointer opened without compression. A failed decompression now raises an error naming the codec instead of a confusing MessagePack `Deserialization error` ([#100](https://github.com/neul-labs/fast-langgraph/issues/100)).
+
 ### Documentation
 - Added a LangGraph Server setup example for enabling automatic acceleration and checking patch status.
 - Documented `states_equal`, `get_state_diff` and `merge_many_dicts` in the state operations guide and the API reference ([#127](https://github.com/neul-labs/fast-langgraph/issues/127)).
