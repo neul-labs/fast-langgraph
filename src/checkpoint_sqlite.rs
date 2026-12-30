@@ -27,15 +27,13 @@ pub enum Compression {
 }
 
 impl Compression {
-    fn compress(&self, data: &[u8]) -> Vec<u8> {
+    fn compress(&self, data: &[u8]) -> Result<Vec<u8>, String> {
         match self {
-            Compression::None => data.to_vec(),
+            Compression::None => Ok(data.to_vec()),
             #[cfg(feature = "compression-zstd")]
-            Compression::Zstd => zstd::encode_all(data, 3).unwrap_or_else(|_| data.to_vec()),
+            Compression::Zstd => zstd::encode_all(data, 3).map_err(|e| e.to_string()),
             #[cfg(feature = "compression-lz4")]
-            Compression::Lz4 => {
-                lz4::block::compress(data, None, true).unwrap_or_else(|_| data.to_vec())
-            }
+            Compression::Lz4 => lz4::block::compress(data, None, true).map_err(|e| e.to_string()),
         }
     }
 
@@ -71,6 +69,39 @@ impl Compression {
             _ => None,
         }
     }
+}
+
+/// Encode a serialized checkpoint and write it as the row for `thread_id`/`checkpoint_id`.
+///
+/// Encoding happens before the `INSERT OR REPLACE`: if it fails, the error is returned and the
+/// existing row (if any) is left as it was.
+#[cfg(feature = "sqlite")]
+fn store_row<F>(
+    conn: &Connection,
+    thread_id: &str,
+    checkpoint_id: &str,
+    codec: &str,
+    serialized: &[u8],
+    encode: F,
+) -> PyResult<()>
+where
+    F: FnOnce(&[u8]) -> Result<Vec<u8>, String>,
+{
+    let data = encode(serialized).map_err(|e| {
+        pyo3::exceptions::PyValueError::new_err(format!(
+            "Compression failed for checkpoint {}/{} (codec '{}'): {}",
+            thread_id, checkpoint_id, codec, e
+        ))
+    })?;
+
+    conn.execute(
+        "INSERT OR REPLACE INTO checkpoints (thread_id, checkpoint_id, data, codec, created_at)
+         VALUES (?1, ?2, ?3, ?4, datetime('now'))",
+        params![thread_id, checkpoint_id, data, codec],
+    )
+    .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Insert error: {}", e)))?;
+
+    Ok(())
 }
 
 /// SQLite-based checkpoint storage with optional compression
@@ -142,19 +173,19 @@ impl RustSQLiteCheckpointer {
             pyo3::exceptions::PyValueError::new_err(format!("Serialization error: {}", e))
         })?;
 
-        // Compress if enabled
-        let data = self.compression.compress(&serialized);
-
-        // Store in SQLite
+        // Store in SQLite. The row is encoded before the INSERT, so a failed encode leaves
+        // any existing row for this checkpoint untouched.
         let conn = Connection::open(&self.db_path)
             .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Database error: {}", e)))?;
 
-        conn.execute(
-            "INSERT OR REPLACE INTO checkpoints (thread_id, checkpoint_id, data, codec, created_at)
-             VALUES (?1, ?2, ?3, ?4, datetime('now'))",
-            params![thread_id, checkpoint_id, data, self.compression.name()],
-        )
-        .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Insert error: {}", e)))?;
+        store_row(
+            &conn,
+            &thread_id,
+            &checkpoint_id,
+            self.compression.name(),
+            &serialized,
+            |data| self.compression.compress(data),
+        )?;
 
         Ok(true)
     }
@@ -503,4 +534,58 @@ pub fn register_sqlite_checkpoint(_py: Python, m: &PyModule) -> PyResult<()> {
 #[cfg(not(feature = "sqlite"))]
 pub fn register_sqlite_checkpoint(_py: Python, _m: &PyModule) -> PyResult<()> {
     Ok(())
+}
+
+#[cfg(all(test, feature = "sqlite"))]
+mod tests {
+    use super::*;
+
+    fn stored_row(conn: &Connection, checkpoint_id: &str) -> (Vec<u8>, String) {
+        conn.query_row(
+            "SELECT data, codec FROM checkpoints WHERE thread_id = 't' AND checkpoint_id = ?1",
+            params![checkpoint_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn failed_encode_keeps_previous_row() {
+        let conn = Connection::open_in_memory().unwrap();
+        RustSQLiteCheckpointer::create_schema(&conn).unwrap();
+
+        store_row(&conn, "t", "cp1", "none", b"previous", |d| Ok(d.to_vec())).unwrap();
+
+        let result = store_row(&conn, "t", "cp1", "zstd", b"replacement", |_| {
+            Err("forced encoder failure".to_string())
+        });
+        assert!(result.is_err());
+
+        let (data, codec) = stored_row(&conn, "cp1");
+        assert_eq!(data, b"previous".to_vec());
+        assert_eq!(codec, "none");
+        assert_eq!(
+            Compression::from_name(&codec)
+                .unwrap()
+                .decompress(&data)
+                .unwrap(),
+            b"previous".to_vec()
+        );
+    }
+
+    #[test]
+    fn failed_encode_without_previous_row_stores_nothing() {
+        let conn = Connection::open_in_memory().unwrap();
+        RustSQLiteCheckpointer::create_schema(&conn).unwrap();
+
+        let result = store_row(&conn, "t", "cp1", "zstd", b"new", |_| {
+            Err("forced encoder failure".to_string())
+        });
+        assert!(result.is_err());
+
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM checkpoints", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+    }
 }
