@@ -14,14 +14,18 @@ try:
     if success:
         print("✓ Successfully patched langgraph with Rust implementations")
         
-        # Now we can use the existing langgraph code without changes
-        # but it will use the high-performance Rust backend
-        import langgraph.pregel
-        
-        # This will actually use the Rust implementation
-        app = langgraph.pregel.Pregel()
-        print("✓ Created Pregel app using Rust implementation")
-        
+        # Existing langgraph code runs unchanged, but on the patched backend
+        from langgraph.graph import END, START, StateGraph
+
+        builder = StateGraph(dict)
+        builder.add_node("echo", lambda state: state)
+        builder.add_edge(START, "echo")
+        builder.add_edge("echo", END)
+        app = builder.compile()
+
+        result = app.invoke({"value": 1})
+        print(f"✓ Compiled and ran a graph on the patched langgraph: {result}")
+
         # Unpatch to restore original implementation
         fast_langgraph.shim.unpatch_langgraph()
         print("✓ Restored original langgraph implementation")
@@ -49,7 +53,7 @@ try:
     
     # Create instances using Rust implementations
     executor = PregelExecutor()
-    channel = LastValueChannel()
+    channel = LastValueChannel(str)
     checkpoint = Checkpoint()
     
     print("✓ Created instances using Rust implementations directly")
