@@ -55,6 +55,40 @@ def test_deep_merge_dicts():
     assert result == {"a": {"b": 1, "c": 3, "e": 4}, "d": 3, "f": 5}
 
 
+def _nested(depth, leaf):
+    """A dict nested ``depth`` levels deep, with ``leaf`` in the innermost one."""
+    nested = leaf
+    for _ in range(depth - 1):
+        nested = {"child": nested}
+    return nested
+
+
+def test_deep_merge_self_referential_dicts():
+    """Dicts that contain themselves raise instead of crashing the process."""
+    base = {"a": 1}
+    base["self"] = base
+    updates = {"b": 2}
+    updates["self"] = updates
+
+    with pytest.raises(RecursionError, match="contain themselves"):
+        deep_merge_dicts(base, updates)
+
+    # Only one of them being cyclic is fine: the merge ends with the other one.
+    result = deep_merge_dicts(base, {"self": {"b": 2}})
+    assert result["self"]["b"] == 2
+    assert result["self"]["self"] is base
+
+
+def test_deep_merge_depth_limit():
+    result = deep_merge_dicts(_nested(1000, {"a": 1}), _nested(1000, {"b": 2}))
+    for _ in range(999):
+        result = result["child"]
+    assert result == {"a": 1, "b": 2}
+
+    with pytest.raises(RecursionError, match="more than 1000 levels"):
+        deep_merge_dicts(_nested(1001, {"a": 1}), _nested(1001, {"b": 2}))
+
+
 def test_deep_merge_replaces_non_dicts():
     """Test that deep merge replaces values when not both dicts."""
     base = {"a": {"b": 1}, "c": 2}

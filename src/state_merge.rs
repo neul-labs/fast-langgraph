@@ -1,3 +1,4 @@
+use pyo3::exceptions::PyRecursionError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
@@ -26,6 +27,11 @@ pub fn merge_dicts(py: Python, base: &PyDict, updates: &PyDict) -> PyResult<PyOb
     Ok(result.into())
 }
 
+/// How many levels `deep_merge_dicts` follows, the same as Python's default
+/// recursion limit. Recursing further could overflow the native stack, which
+/// kills the process instead of raising an error.
+const MAX_MERGE_DEPTH: usize = 1000;
+
 /// Deep merge two dictionaries
 ///
 /// Recursively merges nested dictionaries instead of replacing them.
@@ -33,8 +39,22 @@ pub fn merge_dicts(py: Python, base: &PyDict, updates: &PyDict) -> PyResult<PyOb
 ///   base = {"a": {"b": 1, "c": 2}}
 ///   updates = {"a": {"c": 3, "d": 4}}
 ///   result = {"a": {"b": 1, "c": 3, "d": 4}}
+///
+/// Raises `RecursionError` past `MAX_MERGE_DEPTH` levels, for example when
+/// both dictionaries contain themselves.
 #[pyfunction]
 pub fn deep_merge_dicts(py: Python, base: &PyDict, updates: &PyDict) -> PyResult<PyObject> {
+    deep_merge_at(py, base, updates, 1)
+}
+
+fn deep_merge_at(py: Python, base: &PyDict, updates: &PyDict, depth: usize) -> PyResult<PyObject> {
+    if depth > MAX_MERGE_DEPTH {
+        return Err(PyRecursionError::new_err(format!(
+            "deep_merge_dicts: dictionaries are nested more than {MAX_MERGE_DEPTH} levels deep \
+             or contain themselves"
+        )));
+    }
+
     let result = PyDict::new(py);
 
     // Copy all items from base
@@ -48,7 +68,7 @@ pub fn deep_merge_dicts(py: Python, base: &PyDict, updates: &PyDict) -> PyResult
             if let Some(existing_dict) = existing.and_then(|v| v.downcast::<PyDict>().ok()) {
                 if let Ok(value_dict) = value.downcast::<PyDict>() {
                     // Both are dicts - recursively merge
-                    let merged = deep_merge_dicts(py, existing_dict, value_dict)?;
+                    let merged = deep_merge_at(py, existing_dict, value_dict, depth + 1)?;
                     result.set_item(key, merged)?;
                     continue;
                 }
