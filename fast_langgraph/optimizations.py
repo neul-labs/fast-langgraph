@@ -93,19 +93,16 @@ def disable_all_optimizations(verbose: bool = True) -> bool:
     """
     success = True
 
-    # Unpatch shim
+    # Unpatch shim, including the LangChain executor cache
     try:
         from . import shim
 
-        shim.unpatch_langgraph()
+        if not shim.unpatch_langgraph(verbose=verbose):
+            success = False
     except Exception as e:
         if verbose:
             print(f"⚠ Warning: Could not unpatch algorithms: {e}")
         success = False
-
-    # Note: Executor cache cannot be easily unpatched without restart
-    if verbose:
-        print("⚠ Note: Thread pool cache requires restart to fully disable")
 
     if verbose and success:
         print("✓ Fast LangGraph optimizations disabled")

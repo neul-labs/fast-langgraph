@@ -16,6 +16,10 @@ from functools import partial
 from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
 
 T = TypeVar("T")
+_original_get_executor: Optional[Callable[..., Any]] = None
+_patched_lc_config: Any = None
+_patched_get_executor: Any = None
+_langchain_patch_lock = threading.RLock()
 
 
 class ContextThreadPoolExecutor(ThreadPoolExecutor):
@@ -173,51 +177,89 @@ def patch_langchain_executor(verbose: bool = False) -> bool:
     Args:
         verbose: If True, print status messages (default: False)
     """
+    global _original_get_executor, _patched_lc_config, _patched_get_executor
+
     try:
         from langchain_core.runnables import config as lc_config
 
-        # Store original function
-        _original_get_executor = getattr(lc_config, "get_executor_for_config", None)
+        with _langchain_patch_lock:
+            current_executor = getattr(lc_config, "get_executor_for_config", None)
 
-        if _original_get_executor is None:
+            if current_executor is None:
+                if verbose:
+                    print(
+                        "⚠ Warning: Could not find get_executor_for_config in langchain_core"
+                    )
+                return False
+
+            if (
+                _original_get_executor is not None
+                and lc_config is _patched_lc_config
+                and current_executor is _patched_get_executor
+            ):
+                if verbose:
+                    print("✓ Patched LangChain executor to use caching")
+                return True
+
+            if _original_get_executor is None:
+                _original_get_executor = current_executor
+                _patched_lc_config = lc_config
+
+            def get_executor_for_config_cached(
+                config: Optional[Dict[str, Any]] = None,
+                *args: Any,
+                **kwargs: Any,
+            ) -> CachedExecutorContext:
+                """Cached version of get_executor_for_config."""
+                max_workers: Optional[int] = None
+
+                if config and isinstance(config, dict):
+                    max_workers = config.get("max_concurrency")
+
+                return CachedExecutorContext(max_workers)
+
+            _patched_get_executor = get_executor_for_config_cached
+            lc_config.get_executor_for_config = _patched_get_executor
+
             if verbose:
-                print(
-                    "⚠ Warning: Could not find get_executor_for_config in langchain_core"
-                )
-            return False
+                print("✓ Patched LangChain executor to use caching")
 
-        # Create patched version
-        def get_executor_for_config_cached(
-            config: Optional[Dict[str, Any]] = None, *args: Any, **kwargs: Any
-        ) -> CachedExecutorContext:
-            """Cached version of get_executor_for_config."""
-            # Extract max_workers from config if present
-            max_workers: Optional[int] = None
-            if config and isinstance(config, dict):
-                max_workers = config.get("max_concurrency")
-
-            # Return cached executor in context manager
-            return CachedExecutorContext(max_workers)
-
-        # Apply patch
-        lc_config.get_executor_for_config = get_executor_for_config_cached  # type: ignore[assignment]
-
-        if verbose:
-            print("✓ Patched LangChain executor to use caching")
-        return True
+            return True
 
     except ImportError:
         if verbose:
             print("⚠ Warning: langchain_core not available, executor caching disabled")
         return False
+
     except Exception as e:
         if verbose:
             print(f"✗ Error patching executor: {e}")
         return False
 
 
-def unpatch_langchain_executor() -> None:
-    """Restore original LangChain executor creation."""
-    # Implementation would restore the original function
-    # For now, requires restart to unpatch
-    pass
+def unpatch_langchain_executor() -> bool:
+    """Restore the original LangChain executor creation."""
+    global _original_get_executor, _patched_lc_config, _patched_get_executor
+
+    with _langchain_patch_lock:
+        if (
+            _original_get_executor is None
+            or _patched_lc_config is None
+            or _patched_get_executor is None
+        ):
+            return False
+
+        restored = False
+
+        if (
+            getattr(_patched_lc_config, "get_executor_for_config", None)
+            is _patched_get_executor
+        ):
+            _patched_lc_config.get_executor_for_config = _original_get_executor
+            restored = True
+
+        _original_get_executor = None
+        _patched_lc_config = None
+        _patched_get_executor = None
+
+        return restored

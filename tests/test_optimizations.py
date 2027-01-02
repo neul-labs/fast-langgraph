@@ -87,3 +87,25 @@ def test_patch_langchain_executor_silent_by_default(
 
     assert executor_cache.patch_langchain_executor(verbose=True) is True
     assert "Patched LangChain executor" in capsys.readouterr().out
+
+
+def test_unpatch_restores_original_executor_after_repeated_patching() -> None:
+    """Unpatching after two patch calls restores the exact original function."""
+    lc_config = pytest.importorskip("langchain_core.runnables.config")
+    original_func = lc_config.get_executor_for_config
+
+    shim.patch_langgraph(verbose=False)
+    patched_func = lc_config.get_executor_for_config
+
+    assert patched_func is not original_func
+
+    # Patching a second time must not replace the saved original function.
+    shim.patch_langgraph(verbose=False)
+    assert lc_config.get_executor_for_config is patched_func
+
+    # One unpatch must restore the exact original function object.
+    assert shim.unpatch_langgraph(verbose=False) is True
+    assert lc_config.get_executor_for_config is original_func
+
+    # The shim must report that executor caching is no longer patched.
+    assert shim.get_patch_status()["automatic"]["executor_cache"] is False
