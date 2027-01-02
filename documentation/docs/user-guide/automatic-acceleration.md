@@ -98,6 +98,8 @@ Manual (explicit usage required):
 Summary: All automatic acceleration enabled (2 patches), 2 manual components available
 ```
 
+A ✓ next to `apply_writes` means the shim patched `langgraph.pregel._algo`, but the Pregel loop can still hold the original function (see [#96](https://github.com/neul-labs/fast-langgraph/issues/96)).
+
 The exact status depends on installed dependencies and which integrations are
 available. LangGraph Server provides its own checkpointer; `RustCheckpointSaver`
 is intended for self-hosted runs where you manage checkpoint storage.
