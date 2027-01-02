@@ -274,6 +274,8 @@ def deep_merge_dicts(base: dict, override: dict) -> dict: ...
 - list + list → override (replace)
 - any + any → override (replace)
 
+**Raises:** `RecursionError` if both dictionaries contain themselves or are nested more than 1000 levels deep.
+
 **Example:**
 
 ```python
