@@ -19,6 +19,28 @@ with profiler.profile_run():
 profiler.print_report()
 ```
 
+### OpenTelemetry tracing
+
+Install `fast-langgraph[otel]` and pass a tracer from your application's
+configured OpenTelemetry provider. The profiler uses the current span as
+the parent, so each node below belongs to the same `langgraph.run` span.
+
+```python
+from opentelemetry import trace
+from fast_langgraph.profiler import GraphProfiler
+
+profiler = GraphProfiler(tracer=trace.get_tracer("my_app"))
+with profiler.profile_run():
+    with profiler.node_profiler.profile_node("retrieve"):
+        documents = retrieve(query)
+    with profiler.node_profiler.profile_node("answer"):
+        answer = generate(query, documents)
+```
+
+Each `langgraph.node` span carries the `langgraph.node.name` attribute.
+Your application configures the SDK and exporter. Without a tracer,
+the context managers collect timings without importing OpenTelemetry.
+
 ### Sample Output
 
 ```

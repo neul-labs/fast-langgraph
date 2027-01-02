@@ -33,6 +33,7 @@ Documentation = "https://docs.neullabs.com/fast-langgraph"
 Issues = "https://github.com/neul-labs/fast-langgraph/issues"
 
 [project.optional-dependencies]
+otel = ["opentelemetry-api>=1.20"]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
@@ -51,6 +52,7 @@ docs = [
     "pymdown-extensions>=10.0",
 ]
 test = [
+    "opentelemetry-sdk>=1.20",
     "langgraph>=0.1.0",
 ]
 integration = [
