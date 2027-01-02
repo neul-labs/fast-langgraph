@@ -4,10 +4,12 @@ Profiling tools for LangGraph execution.
 These tools help identify bottlenecks and optimize graph performance.
 """
 
+import inspect
 import json
 import time
 from collections import defaultdict
 from contextlib import contextmanager
+from functools import wraps
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, TypeVar
 
@@ -228,8 +230,24 @@ F = TypeVar("F", bound=Callable[..., Any])
 
 
 def profile_function(func: F) -> F:
-    """Decorator to profile a function's execution time."""
+    """Decorator to profile a function's execution time.
 
+    For an ``async def`` function this is the time until it has been awaited.
+    """
+
+    if inspect.iscoroutinefunction(func):
+
+        @wraps(func)
+        async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+            start = time.perf_counter()
+            result = await func(*args, **kwargs)
+            elapsed = time.perf_counter() - start
+            print(f"{func.__name__} took {elapsed*1000:.2f} ms")
+            return result
+
+        return async_wrapper  # type: ignore[return-value]
+
+    @wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         start = time.perf_counter()
         result = func(*args, **kwargs)
