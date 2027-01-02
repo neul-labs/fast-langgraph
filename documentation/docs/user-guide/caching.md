@@ -7,6 +7,7 @@ Fast-LangGraph provides multiple caching options for different use cases.
 | Cache Type | Use Case | Features |
 |------------|----------|----------|
 | `@cached` decorator | Function memoization | Simple, automatic |
+| `RustFunctionCache` | Function results keyed by arguments | Manual control, invalidation |
 | `RustLLMCache` | LLM response caching | Manual control, stats |
 | `RustTTLCache` | Time-based caching | Auto-expiration |
 
@@ -17,6 +18,17 @@ Fast-LangGraph provides multiple caching options for different use cases.
     that your own application created and protected. Do not accept cache files from
     users or other untrusted sources, and do not share cache files across different
     trust boundaries. Restrict filesystem permissions to the application account.
+
+## Eviction order
+
+`RustFunctionCache` (also used by `@cached`), `RustTTLCache` and `RustLLMCache`
+evict the least recently used entry when you add a new key to a full cache.
+A successful `get` or a `put` makes the key most recently used, even when
+overwriting a value. Membership checks leave the order unchanged.
+Set `max_size=0` to disable storage.
+
+For example, in a cache of size two, write A and B, then read A twice and B
+once. Writing C evicts A because B was read more recently.
 
 ## The @cached Decorator
 
@@ -40,8 +52,6 @@ def expensive_computation(x, y):
 def call_llm(prompt):
     return llm.invoke(prompt)
 ```
-
-When the cache reaches `max_size`, the least recently used entries are evicted.
 
 ### Cache Management
 
@@ -164,7 +174,8 @@ def cached_llm_call(prompt):
 
 ## RustTTLCache
 
-Cache with automatic time-based expiration.
+A hit updates eviction order without extending the time to live. The TTL
+starts at the last `put`. Pass function arguments as a tuple, even for a single key.
 
 ### Basic Usage
 
@@ -174,11 +185,11 @@ from fast_langgraph import RustTTLCache
 # Entries expire after 300 seconds (5 minutes)
 cache = RustTTLCache(max_size=1000, ttl=300.0)
 
-cache.put("session_data", {"user": "alice"})
-result = cache.get("session_data")  # Returns the dict
+cache.put(("session_data",), {"user": "alice"})
+result = cache.get(("session_data",))  # Returns the dict
 
 # After 5 minutes...
-result = cache.get("session_data")  # Returns None
+result = cache.get(("session_data",))  # Returns None
 ```
 
 ### Use Cases
@@ -189,10 +200,10 @@ result = cache.get("session_data")  # Returns None
 rate_cache = RustTTLCache(max_size=10000, ttl=60.0)
 
 def check_rate_limit(user_id):
-    count = rate_cache.get(user_id) or 0
+    count = rate_cache.get((user_id,)) or 0
     if count >= 100:
         raise RateLimitError("Too many requests")
-    rate_cache.put(user_id, count + 1)
+    rate_cache.put((user_id,), count + 1)
 ```
 
 **Session Data:**
@@ -201,10 +212,10 @@ def check_rate_limit(user_id):
 session_cache = RustTTLCache(max_size=5000, ttl=3600.0)  # 1 hour
 
 def get_user_session(session_id):
-    return session_cache.get(session_id)
+    return session_cache.get((session_id,))
 
 def set_user_session(session_id, data):
-    session_cache.put(session_id, data)
+    session_cache.put((session_id,), data)
 ```
 
 **Caching External API Responses:**
@@ -213,12 +224,12 @@ def set_user_session(session_id, data):
 api_cache = RustTTLCache(max_size=1000, ttl=600.0)  # 10 minutes
 
 def fetch_weather(city):
-    cached = api_cache.get(city)
+    cached = api_cache.get((city,))
     if cached:
         return cached
 
     result = weather_api.get(city)
-    api_cache.put(city, result)
+    api_cache.put((city,), result)
     return result
 ```
 
@@ -238,13 +249,13 @@ def get_embedding(text):
 retrieval_cache = RustTTLCache(max_size=1000, ttl=300.0)
 
 def retrieve_documents(query):
-    cached = retrieval_cache.get(query)
+    cached = retrieval_cache.get((query,))
     if cached:
         return cached
 
     embedding = get_embedding(query)
     docs = vector_store.search(embedding)
-    retrieval_cache.put(query, docs)
+    retrieval_cache.put((query,), docs)
     return docs
 
 # Level 3: Cache LLM responses (varies by use case)

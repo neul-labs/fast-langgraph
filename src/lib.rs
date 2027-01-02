@@ -6,24 +6,37 @@
 // Allow non-local definitions for pyo3 macros across all modules
 #![allow(non_local_definitions)]
 
+#[cfg(feature = "python")]
 pub mod channel_manager;
 pub mod channels;
 pub mod checkpoint;
+#[cfg(feature = "python")]
 pub mod checkpoint_sqlite;
+#[cfg(feature = "python")]
 pub mod conditional;
 pub mod errors;
 pub mod executor;
+#[cfg(feature = "python")]
 pub mod fast_channels;
+#[cfg(feature = "python")]
 pub mod function_cache;
 pub mod graph;
+#[cfg(feature = "python")]
 pub mod llm_cache;
 pub mod pregel;
+#[cfg(feature = "python")]
 pub mod pregel_algo;
+#[cfg(feature = "python")]
 pub mod pregel_loop;
+#[cfg(feature = "python")]
 pub mod pregel_node;
+#[cfg(feature = "python")]
 pub mod rust_checkpoint;
+#[cfg(feature = "python")]
 pub mod send;
+#[cfg(feature = "python")]
 pub mod state_merge;
+#[cfg(feature = "python")]
 pub mod stream_output;
 // pub mod state;  // Will be created in Phase 2
 

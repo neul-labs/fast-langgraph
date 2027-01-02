@@ -32,6 +32,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
 petgraph = "0.6"
+hashlink = { version = "0.9", optional = true }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.0", features = ["v4", "serde", "js"] }
 async-trait = "0.1"
@@ -48,7 +49,7 @@ criterion = "0.5"
 
 [features]
 default = ["python", "msgpack", "sqlite", "compression-zstd"]
-python = ["pyo3"]
+python = ["pyo3", "dep:hashlink"]
 msgpack = ["rmp-serde"]
 compression = ["flate2"]
 compression-zstd = ["zstd"]
