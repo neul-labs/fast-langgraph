@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - Python 3.9 support (end of life).
+- Stray root `test_integration.py`, stale example test scripts (`examples/simple_test.py`, `examples/test_monkeypatch.py`), and `scripts/test_fast_channels.py`; migrated uncovered callable-node `Pregel.invoke()` and `RustLastValue`/`FastChannelUpdater` (including mixed Python/Rust) checks into `tests/test_pregel.py` and `tests/test_fast_channels.py` (#129).
 
 ## [0.1.15] - 2026-05-07
 

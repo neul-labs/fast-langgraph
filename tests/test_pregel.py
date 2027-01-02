@@ -270,6 +270,24 @@ def test_async_methods():
         return False
 
 
+def test_pregel_invoke_with_callable_node():
+    """Test Pregel.invoke executes a callable node wired to a LastValue channel."""
+    from fast_langgraph import LastValue, Pregel
+
+    def add_one(x):
+        return x + 1
+
+    pregel = Pregel(
+        nodes={"add_one": add_one},
+        channels={"value": LastValue(int)},
+        input_channels=["value"],
+        output_channels=["value"],
+    )
+
+    result = pregel.invoke({"value": 5})
+    assert result == {"value": 6}
+
+
 def main():
     """Main test function"""
     print("Testing LangGraph Rust Pregel Implementation")
