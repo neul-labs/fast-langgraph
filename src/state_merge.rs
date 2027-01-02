@@ -215,10 +215,16 @@ pub fn langgraph_state_update(
             if let Some(existing) = result.get_item(key)? {
                 if let Ok(existing_list) = existing.downcast::<PyList>() {
                     if let Ok(value_list) = value.downcast::<PyList>() {
-                        // Merge lists
-                        for item in value_list.iter() {
-                            existing_list.append(item)?;
+                        // Merge into a new list: existing_list is the same
+                        // object as in the caller's state, which must not change
+                        let merged = PyList::empty(py);
+                        for item in existing_list.iter() {
+                            merged.append(item)?;
                         }
+                        for item in value_list.iter() {
+                            merged.append(item)?;
+                        }
+                        result.set_item(key, merged)?;
                         continue;
                     }
                 }
