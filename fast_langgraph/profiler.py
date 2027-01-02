@@ -109,6 +109,7 @@ class GraphProfiler:
         self.node_profiler = NodeProfiler()
         self.graph_runs: List[Dict[str, Any]] = []
         self._run_lock = Lock()
+        self._counter_lock = Lock()
         self.checkpoints_saved = 0
         self.checkpoints_loaded = 0
         self.cache_hits = 0
@@ -143,19 +144,23 @@ class GraphProfiler:
 
     def record_checkpoint_save(self) -> None:
         """Record a checkpoint save operation."""
-        self.checkpoints_saved += 1
+        with self._counter_lock:
+            self.checkpoints_saved += 1
 
     def record_checkpoint_load(self) -> None:
         """Record a checkpoint load operation."""
-        self.checkpoints_loaded += 1
+        with self._counter_lock:
+            self.checkpoints_loaded += 1
 
     def record_cache_hit(self) -> None:
         """Record a cache hit."""
-        self.cache_hits += 1
+        with self._counter_lock:
+            self.cache_hits += 1
 
     def record_cache_miss(self) -> None:
         """Record a cache miss."""
-        self.cache_misses += 1
+        with self._counter_lock:
+            self.cache_misses += 1
 
     def get_summary(self) -> Dict[str, Any]:
         """Get a summary of all profiling data."""

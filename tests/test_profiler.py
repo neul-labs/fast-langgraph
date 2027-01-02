@@ -2,7 +2,9 @@
 Tests for profiling tools.
 """
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -492,6 +494,67 @@ def test_callback_subgraph():
     graph = _linear_graph(parent=_linear_graph(child=lambda state: state))
     graph.invoke({}, {"callbacks": [profiler.callback_handler()]})
     assert set(profiler.node_profiler.get_stats()) == {"parent", "parent:child"}
+
+
+def test_parallel_counters():
+    """Checkpoint and cache counters recorded from several threads add up."""
+    profiler = GraphProfiler()
+    per_thread = 2000
+
+    def record(_):
+        for _ in range(per_thread):
+            profiler.record_checkpoint_save()
+            profiler.record_checkpoint_load()
+            profiler.record_cache_hit()
+            profiler.record_cache_miss()
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(record, range(8)))
+
+    assert profiler.checkpoints_saved == 8 * per_thread
+    assert profiler.checkpoints_loaded == 8 * per_thread
+    assert profiler.cache_hits == 8 * per_thread
+    assert profiler.cache_misses == 8 * per_thread
+
+
+def test_nested_node_profiles():
+    """A node that runs another node, such as one that calls a subgraph."""
+    profiler = NodeProfiler()
+
+    with profiler.profile_node("outer"):
+        with profiler.profile_node("inner"):
+            time.sleep(0.01)
+
+    stats = profiler.get_stats()
+    assert stats["outer"]["count"] == 1
+    assert stats["inner"]["count"] == 1
+    assert stats["outer"]["total_time"] >= stats["inner"]["total_time"]
+
+
+def test_nested_graph_runs():
+    profiler = GraphProfiler()
+
+    with profiler.profile_run():
+        with profiler.profile_run():
+            pass
+
+    assert profiler.get_summary()["total_runs"] == 2
+
+
+def test_parallel_node_profiles():
+    """Nodes that run at the same time in a thread pool share one profiler."""
+    profiler = NodeProfiler()
+    all_running = threading.Barrier(8)
+
+    def run_node(_):
+        with profiler.profile_node("node"):
+            all_running.wait(timeout=10)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(run_node, range(8)))
+
+    assert profiler.get_stats()["node"]["count"] == 8
+    assert len(profiler.node_times["node"]) == 8
 
 
 if __name__ == "__main__":
