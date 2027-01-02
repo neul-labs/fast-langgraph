@@ -187,10 +187,19 @@ if not _rust_available:
 
 
 # Auto-patch if environment variable is set (support both old and new env var names)
-if (
-    os.environ.get("FAST_LANGGRAPH_AUTO_PATCH") == "1"
-    or os.environ.get("LANGGRAPH_RS_AUTO_PATCH") == "1"
-):
+_auto_patch = os.environ.get("FAST_LANGGRAPH_AUTO_PATCH") == "1"
+_legacy_auto_patch = os.environ.get("LANGGRAPH_RS_AUTO_PATCH") == "1"
+if _legacy_auto_patch and not _auto_patch:
+    import warnings
+
+    warnings.warn(
+        "LANGGRAPH_RS_AUTO_PATCH is deprecated and will be removed in a future release; "
+        "use FAST_LANGGRAPH_AUTO_PATCH instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+
+if _auto_patch or _legacy_auto_patch:
     try:
         shim.patch_langgraph()
     except Exception as e:
