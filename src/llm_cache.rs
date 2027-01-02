@@ -1,3 +1,4 @@
+use hashlink::LruCache;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use serde::{Deserialize, Serialize};
@@ -19,8 +20,7 @@ struct CachedResponse {
 /// In-memory LLM response cache
 #[pyclass(name = "RustLLMCache")]
 pub struct RustLLMCache {
-    cache: HashMap<u64, CachedResponse>,
-    max_size: usize,
+    cache: LruCache<u64, CachedResponse>,
     hits: usize,
     misses: usize,
 }
@@ -31,8 +31,7 @@ impl RustLLMCache {
     #[pyo3(signature = (max_size=1000))]
     fn new(max_size: usize) -> Self {
         RustLLMCache {
-            cache: HashMap::new(),
-            max_size,
+            cache: LruCache::new(max_size),
             hits: 0,
             misses: 0,
         }
@@ -83,14 +82,6 @@ impl RustLLMCache {
             hits: 0,
         };
 
-        // Check cache size and evict if necessary
-        if self.cache.len() >= self.max_size && !self.cache.contains_key(&hash) {
-            // Simple LRU: evict the entry with lowest hits
-            if let Some((&key_to_remove, _)) = self.cache.iter().min_by_key(|(_, v)| v.hits) {
-                self.cache.remove(&key_to_remove);
-            }
-        }
-
         self.cache.insert(hash, cached_response);
         Ok(())
     }
@@ -106,7 +97,7 @@ impl RustLLMCache {
     fn stats(&self) -> HashMap<String, usize> {
         let mut stats = HashMap::new();
         stats.insert("size".to_string(), self.cache.len());
-        stats.insert("max_size".to_string(), self.max_size);
+        stats.insert("max_size".to_string(), self.cache.capacity());
         stats.insert("hits".to_string(), self.hits);
         stats.insert("misses".to_string(), self.misses);
 

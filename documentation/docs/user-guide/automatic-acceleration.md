@@ -25,6 +25,85 @@ from langgraph.graph import StateGraph
 !!! tip "Import Order Matters"
     Call `patch_langgraph()` before importing LangGraph components to ensure all patches are applied correctly.
 
+## LangGraph Server
+
+LangGraph Server loads the graph module named in `langgraph.json`. Put the
+auto-patch setting in the environment file referenced by that config, and make
+`import fast_langgraph` the first import in the graph module. This lets the
+package apply its patches before the module imports LangGraph components.
+
+For example, this project uses `src/agent.py` as the `agent` graph:
+
+`langgraph.json`:
+
+```json
+{
+  "dependencies": ["."],
+  "graphs": {
+    "agent": "./src/agent.py:graph"
+  },
+  "env": ".env"
+}
+```
+
+`.env`:
+
+```dotenv
+FAST_LANGGRAPH_AUTO_PATCH=1
+```
+
+`src/agent.py`:
+
+```python
+import fast_langgraph
+
+from typing import TypedDict
+
+fast_langgraph.shim.print_status()
+
+from langgraph.graph import END, START, StateGraph
+
+
+class State(TypedDict):
+    message: str
+
+
+def respond(state: State) -> State:
+    return {"message": state["message"]}
+
+
+builder = StateGraph(State)
+builder.add_node("respond", respond)
+builder.add_edge(START, "respond")
+builder.add_edge("respond", END)
+graph = builder.compile()
+```
+
+Start the server from the project directory with `langgraph dev`. The graph
+module prints the status during server startup, so the server log should
+include output like:
+
+```text
+Fast LangGraph Acceleration Status
+========================================
+
+Automatic (transparent patching):
+  ✓ executor_cache
+  ✓ apply_writes
+
+Manual (explicit usage required):
+  ✓ rust_checkpointer: available
+  ✓ rust_cache: available
+
+Summary: All automatic acceleration enabled (2 patches), 2 manual components available
+```
+
+A ✓ next to `apply_writes` means the shim patched `langgraph.pregel._algo`, but the Pregel loop can still hold the original function (see [#96](https://github.com/neul-labs/fast-langgraph/issues/96)).
+
+The exact status depends on installed dependencies and which integrations are
+available. LangGraph Server provides its own checkpointer; `RustCheckpointSaver`
+is intended for self-hosted runs where you manage checkpoint storage.
+
 ## What Gets Patched
 
 When you enable the shim, these optimizations are applied automatically:

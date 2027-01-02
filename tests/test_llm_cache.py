@@ -64,16 +64,16 @@ def test_rust_llm_cache_lru_eviction():
 
     assert len(cache) == 3
 
-    # Access prompt1 to increase its hit count
-    cache.get("prompt1")
-    cache.get("prompt1")
-
-    # Add a new item - should evict the LRU (prompt0 or prompt2, not prompt1)
+    # A read promotes prompt1, while a membership check leaves prompt0 oldest.
+    assert cache.get("prompt1") == "response1"
+    assert cache.contains("prompt0")
     cache.put("prompt3", "response3")
 
     assert len(cache) == 3
-    # prompt1 should still be there due to higher hit count
+    assert not cache.contains("prompt0")
     assert cache.get("prompt1") == "response1"
+    assert cache.get("prompt2") == "response2"
+    assert cache.get("prompt3") == "response3"
 
 
 def test_rust_llm_cache_contains():

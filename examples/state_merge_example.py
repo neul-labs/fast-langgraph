@@ -124,9 +124,9 @@ def example_batch_writes():
 
     state = {"a": 1, "b": 2}
     writes = [
-        ("a", 10),
-        ("c", 30),
-        ("d", 40),
+        {"a": 10},
+        {"c": 30},
+        {"d": 40},
     ]
 
     result = apply_writes_batch(state, writes)

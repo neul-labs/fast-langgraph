@@ -8,12 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Documentation
+- Added a LangGraph Server setup example for enabling automatic acceleration and checking patch status.
 - Documented `states_equal`, `get_state_diff` and `merge_many_dicts` in the state operations guide and the API reference ([#127](https://github.com/neul-labs/fast-langgraph/issues/127)).
 - Updated `CLAUDE.md` to describe the in-repository Rust/Python layout and remove developer-specific paths and unsupported performance figures.
 ### Security
 - Documented that pickle-backed cache and checkpoint data must only be loaded from trusted sources.
 
 ### Fixed
+- `RustFunctionCache`, `RustTTLCache` and `RustLLMCache` now evict the least recently used entry. A cache with `max_size=0` stores no entries ([#97](https://github.com/neul-labs/fast-langgraph/issues/97)).
 - `enable_all_optimizations(verbose=False)` is now silent and patches the LangChain executor once via `shim.patch_langgraph(verbose=verbose)`; `patch_langchain_executor()` now takes `verbose: bool = False` ([#72](https://github.com/neul-labs/fast-langgraph/issues/72)).
 - Wildcard imports work without the Rust extension, and accessing a Rust-only export explains how to install the extension (#116).
 - `RustCheckpointSaver` now follows LangGraph's checkpoint saver contract, so it works with `graph.compile(checkpointer=...)`: `put` accepts `new_versions`, metadata and pending writes are kept, `get` returns the latest checkpoint, and the async methods are implemented. It passes LangGraph's checkpoint conformance suite ([#61](https://github.com/neul-labs/fast-langgraph/pull/61)).
@@ -23,8 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@cached` no longer stores the result of a call that changes its arguments, which could return a stale result later ([#118](https://github.com/neul-labs/fast-langgraph/pull/118)).
 - `RustSQLiteLLMCache.contains` now ignores entries older than `max_age_seconds`, so it agrees with `get` ([#106](https://github.com/neul-labs/fast-langgraph/issues/106)).
 - `@cached`, `RustFunctionCache` and `RustTTLCache` treat the same keyword arguments in a different order as the same call ([#78](https://github.com/neul-labs/fast-langgraph/issues/78)).
+- `apply_writes_batch` now raises `TypeError` for a write that is not a dictionary, naming its index and type. It used to skip the write, so `(channel, value)` tuples were ignored without an error ([#85](https://github.com/neul-labs/fast-langgraph/issues/85)).
 
 ### Added
+- `GraphProfiler` accepts an optional OpenTelemetry tracer for run and node spans ([#102](https://github.com/neul-labs/fast-langgraph/issues/102)).
 - Tests for LangGraph's Functional API (`@entrypoint`, `@task`) with `RustCheckpointSaver`, with and without the shim ([#125](https://github.com/neul-labs/fast-langgraph/issues/125)).
 
 ### Changed
@@ -34,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI also tests against the latest LangGraph 1.3.x, alongside the version locked in `uv.lock` ([#63](https://github.com/neul-labs/fast-langgraph/pull/63)).
 - CI audits Python and Rust dependencies for advisories and licences ([#42](https://github.com/neul-labs/fast-langgraph/pull/42)).
 - `langgraph-checkpoint` updated from 2.1.2 to 4.1.1 ([#11](https://github.com/neul-labs/fast-langgraph/pull/11)).
+
+### Deprecated
+- `LANGGRAPH_RS_AUTO_PATCH` is deprecated in favor of `FAST_LANGGRAPH_AUTO_PATCH` and now emits a `DeprecationWarning` when set without the new variable ([#105](https://github.com/neul-labs/fast-langgraph/issues/105)).
 
 ### Removed
 - Python 3.9 support (end of life).

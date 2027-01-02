@@ -125,11 +125,17 @@ pub fn apply_writes_batch(py: Python, state: &PyDict, writes: &PyList) -> PyResu
     }
 
     // Apply each write
-    for write_obj in writes.iter() {
+    for (index, write_obj) in writes.iter().enumerate() {
         if let Ok(write_dict) = write_obj.downcast::<PyDict>() {
             for (key, value) in write_dict.iter() {
                 result.set_item(key, value)?;
             }
+        } else {
+            return Err(pyo3::exceptions::PyTypeError::new_err(format!(
+                "writes[{}] must be a dictionary, not {}",
+                index,
+                write_obj.get_type().name()?
+            )));
         }
     }
 
