@@ -107,9 +107,9 @@ print(call_llm.cache_stats())
 # {'hits': 1, 'misses': 1, 'size': 1}
 ```
 
-### 3. Fast State Updates (13-46x speedup)
+### 3. State Updates
 
-Efficient state merging for complex operations:
+State merging with in-place message appends. In the corrected sustained-update benchmark, Python was **2.9–4.8x faster** (CPython 3.13.15, 2026-12-29); see the [measured workloads](../development/benchmarks.md#sustained-state-updates).
 
 ```python
 from fast_langgraph import langgraph_state_update

@@ -2,6 +2,8 @@
 
 Generated: 2025-12-10 00:01:45
 
+Sustained State Updates was re-measured on 2026-12-29; other sections retain the original measurements and environment below.
+
 ## System Information
 
 | Property | Value |
@@ -24,7 +26,7 @@ Generated: 2025-12-10 00:01:45
 
 ## Complex Data Structures (Rust Strengths)
 
-These benchmarks showcase where Rust provides the most significant performance gains.
+These benchmarks compare Rust and Python across different workloads.
 
 ### Checkpoint Serialization (vs Python deepcopy)
 
@@ -38,12 +40,27 @@ Rust's biggest advantage - avoiding Python object overhead during state persiste
 
 ### Sustained State Updates (Graph Execution)
 
-Simulating real LangGraph execution with continuous state updates.
+Measured on **2026-12-29**, using **CPython 3.13.15**, Linux 7.0.0-44-generic x86_64, and a release build of the extension. Times are the median total time for each implementation across three separate runs of `benchmark_sustained_state_updates()` in `scripts/benchmark_rust_strengths.py`; ratios use those medians.
 
-| Workload | Steps | Rust | Python | Speedup |
-|----------|-------|------|--------|---------|
-| Quick | 1000 | 1.83 ms | 83.98 ms | **45.9x** |
-| Medium | 100 | 0.57 ms | 7.56 ms | **13.2x** |
+Both sides shallow-copy the state dictionary and **append in place to its existing message list**, matching `langgraph_state_update`. Each starts from an independent deep copy of the same initial state, made outside timing. This measures the function's mutation behavior, not LangGraph's copy-on-write reducer semantics.
+
+Every pattern starts with **10 messages**, adds messages with 200-character content, and finishes with **10,010 messages**. Updates are generated before timing.
+
+| Workload | Updates | Messages/update | Rust total | Python total | Python/Rust time ratio |
+|----------|---------|-----------------|------------|--------------|------------------------|
+| Quick | 1000 | 10 | 2.276 ms | 0.776 ms | **0.34x** |
+| Medium | 100 | 100 | 0.596 ms | 0.208 ms | **0.35x** |
+| Long | 20 | 500 | 0.468 ms | 0.098 ms | **0.21x** |
+
+Ratios below 1 mean Rust is slower. Python was **2.9–4.8x faster** in these measured workloads; the previous Rust speedups used an unfair copying baseline and shared initial state ([#18](https://github.com/neul-labs/fast-langgraph/issues/18)). These short timings can vary between runs and machines.
+
+Reproduce the sustained section (run the last command three times):
+
+```bash
+uv sync --all-extras
+uv run maturin develop --release
+uv run python -c 'import sys; sys.path.insert(0,"scripts"); import benchmark_rust_strengths as b; b.benchmark_sustained_state_updates()'
+```
 
 ### End-to-End Graph Simulation
 
@@ -164,12 +181,12 @@ State update with message appending (100 existing messages).
 
 ## Summary
 
-### Rust's Key Strengths
+### Selected Results
 
 | Operation | Speedup | Best Use Case |
 |-----------|---------|---------------|
 | Checkpoint Serialization | **737x** | State persistence |
-| Sustained State Updates | **45.9x** | Long-running graphs |
+| Sustained State Updates | **0.21–0.35x** (Rust slower) | In-place message appends; Python/Rust time ratio |
 | E2E Graph Execution | **2.8x** | Production workloads |
 
 ### All Performance Characteristics
@@ -186,7 +203,9 @@ State update with message appending (100 existing messages).
 
 ### Running Benchmarks
 
-To regenerate this report:
+For the corrected sustained state-update results, use the three-run command in that section above. The full-report generator below has a separate legacy sustained-update benchmark that still uses the copying baseline; it does not reproduce the corrected comparison.
+
+To run the legacy full-report generator:
 
 ```bash
 uv run python scripts/generate_benchmark_report.py

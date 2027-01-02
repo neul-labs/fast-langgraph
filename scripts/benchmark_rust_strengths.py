@@ -165,9 +165,25 @@ def benchmark_checkpoint_serialization():
     return results
 
 
+def python_state_update(state, update, append_keys):
+    """Python reference for the sustained state-update benchmark."""
+    result = dict(state)
+    for key, value in update.items():
+        if (
+            key in append_keys
+            and isinstance(result.get(key), list)
+            and isinstance(value, list)
+        ):
+            # Both sides append in place to the existing list, as langgraph_state_update does.
+            result[key].extend(value)
+        else:
+            result[key] = value
+    return result
+
+
 def benchmark_sustained_state_updates():
-    """Benchmark 2: Sustained state updates - simulating real graph execution."""
-    print_section("2. SUSTAINED STATE UPDATES (Graph Execution Simulation)")
+    """Benchmark 2: Sustained in-place updates matching langgraph_state_update."""
+    print_section("2. SUSTAINED STATE UPDATES (In-place List Appends)")
 
     results = {}
 
@@ -183,6 +199,9 @@ def benchmark_sustained_state_updates():
 
         # Initial state
         initial_state = generate_llm_state(10, 200)
+        initial_messages = len(initial_state["messages"])
+        print(f"  Initial state: {initial_messages} messages")
+        print(f"  Updates: {num_steps}, Messages per update: {msgs_per_step}")
 
         # Pre-generate all updates
         all_updates = []
@@ -200,30 +219,23 @@ def benchmark_sustained_state_updates():
                 "current_step": step,
             })
 
+        # Independent inputs; copying is outside both timed regions.
+        rust_state = copy.deepcopy(initial_state)
+        python_state = copy.deepcopy(initial_state)
+
         # Rust sustained updates
-        state = dict(initial_state)
         start = time.perf_counter()
         for update in all_updates:
-            state = langgraph_state_update(state, update, append_keys=["messages"])
+            rust_state = langgraph_state_update(rust_state, update, append_keys=["messages"])
         rust_time = time.perf_counter() - start
 
         # Python sustained updates
-        def python_state_update(state, update, append_keys):
-            result = dict(state)
-            for key, value in update.items():
-                if key in append_keys and isinstance(result.get(key), list):
-                    result[key] = result[key] + value
-                else:
-                    result[key] = value
-            return result
-
-        state = dict(initial_state)
         start = time.perf_counter()
         for update in all_updates:
-            state = python_state_update(state, update, ["messages"])
+            python_state = python_state_update(python_state, update, ["messages"])
         python_time = time.perf_counter() - start
 
-        total_messages = 10 + (num_steps * msgs_per_step)
+        total_messages = initial_messages + (num_steps * msgs_per_step)
         speedup = print_result(
             f"State updates ({desc})",
             rust_time, python_time, num_steps,
@@ -509,14 +521,14 @@ def print_summary(all_results: Dict[str, Dict[str, float]]):
     print("CONCLUSIONS")
     print("=" * 80)
     print("""
-RUST EXCELS AT:
+WORKLOAD NOTES:
   1. Checkpoint Serialization: 100-900x faster than Python deepcopy
      - Efficient internal representation avoids Python object overhead
      - Optimized serialization paths
 
-  2. Sustained State Updates: 1.3-3.5x faster for graph execution
-     - Minimized memory allocation overhead
-     - Efficient dict merging without creating intermediate objects
+  2. Sustained State Updates: see measured ratios above
+     - Both implementations shallow-copy the dict and append to lists in place
+     - Independent initial states; input copying is outside timing
 
   3. End-to-End Graph Execution: Significant speedup when combining
      state updates with checkpointing
@@ -528,7 +540,7 @@ WHERE PYTHON IS COMPETITIVE:
 
 RECOMMENDATIONS:
   - Use Rust checkpointer for production workloads
-  - Use Rust state updates for long-running graphs
+  - Profile state updates against Python's in-place list extension
   - Use Python for simple, quick operations
   - The benefit increases with state complexity and graph depth
     """)
