@@ -1,6 +1,6 @@
 use hashlink::LruCache;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict, PyTuple};
+use pyo3::types::{PyBytes, PyDict, PyList, PyTuple};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
@@ -14,6 +14,16 @@ struct CachedResult {
     result: Vec<u8>, // Pickled Python object
     hits: usize,
     timestamp: f64,
+}
+
+/// Keyword arguments as `(name, value)` pairs sorted by name.
+///
+/// Pickling a dict keeps its insertion order, so without this `f(a=1, b=2)`
+/// and `f(b=2, a=1)` would get different cache keys.
+fn sorted_kwargs(kwargs: &PyDict) -> PyResult<&PyList> {
+    let items = kwargs.items();
+    items.sort()?;
+    Ok(items)
 }
 
 /// Function result cache with LRU eviction
@@ -49,7 +59,7 @@ impl RustFunctionCache {
 
         // Hash kwargs if present
         if let Some(kw) = kwargs {
-            let serialized: &PyBytes = dumps.call1((kw,))?.downcast()?;
+            let serialized: &PyBytes = dumps.call1((sorted_kwargs(kw)?,))?.downcast()?;
             serialized.as_bytes().hash(&mut hasher);
         }
 
@@ -293,7 +303,7 @@ impl RustTTLCache {
         serialized.as_bytes().hash(&mut hasher);
 
         if let Some(kw) = kwargs {
-            let serialized: &PyBytes = dumps.call1((kw,))?.downcast()?;
+            let serialized: &PyBytes = dumps.call1((sorted_kwargs(kw)?,))?.downcast()?;
             serialized.as_bytes().hash(&mut hasher);
         }
 
