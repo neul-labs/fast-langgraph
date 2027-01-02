@@ -5,6 +5,7 @@ This module provides Python wrappers that integrate Rust accelerators
 into the LangGraph execution loop for hot path optimization.
 """
 
+import warnings
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
@@ -269,49 +270,33 @@ def _python_triggers(
     return False
 
 
-# Monkeypatch support for direct integration with LangGraph
-_original_apply_writes = None
-_original_prepare_next_tasks = None
-
-
 def patch_algo() -> bool:
     """
-    Patch langgraph.pregel._algo with accelerated implementations.
+    Deprecated: this never patched anything. Use shim.patch_langgraph().
 
-    This provides a transparent speedup for existing LangGraph code.
+    Returns:
+        False, because nothing is patched
     """
-    global _original_apply_writes, _original_prepare_next_tasks
-
-    try:
-        from langgraph.pregel import _algo
-
-        # Store originals
-        if hasattr(_algo, "apply_writes"):
-            _original_apply_writes = _algo.apply_writes
-
-        # We can't fully replace apply_writes without more complex integration
-        # For now, this is a placeholder for future optimization
-
-        print("Accelerator patches available (not yet fully integrated)")
-        return True
-
-    except ImportError as e:
-        print(f"Failed to patch _algo: {e}")
-        return False
+    warnings.warn(
+        "patch_algo() does nothing and is deprecated; "
+        "use fast_langgraph.shim.patch_langgraph()",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return False
 
 
 def unpatch_algo() -> bool:
-    """Restore original _algo implementations."""
-    global _original_apply_writes
+    """
+    Deprecated: there is nothing to undo. Use shim.unpatch_langgraph().
 
-    try:
-        from langgraph.pregel import _algo
-
-        if _original_apply_writes is not None:
-            _algo.apply_writes = _original_apply_writes
-            _original_apply_writes = None
-
-        return True
-
-    except ImportError:
-        return False
+    Returns:
+        False, because nothing is unpatched
+    """
+    warnings.warn(
+        "unpatch_algo() does nothing and is deprecated; "
+        "use fast_langgraph.shim.unpatch_langgraph()",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return False
